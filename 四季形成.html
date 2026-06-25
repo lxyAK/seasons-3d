@@ -153,9 +153,10 @@ body{
     <h2>小朋友，快来！</h2>
     <div class="sub">看看地球的春夏秋冬是怎么来的～</div>
     <div class="tips">
-      <span>🌍</span> 地球会自动绕太阳转<br>
+      <span>🌍</span> 地球带月亮一起绕太阳转<br>
+      <span>🌙</span> 月亮绕地球转(点月亮有解说)<br>
       <span>⭐</span> 红轴总指着北极星，方向不变<br>
-      <span>🔴🟡</span> 红点中国、黄点澳大利亚(季节相反)<br>
+      <span>🔴🟡</span> 红星中国、黄星澳大利亚(季节相反)<br>
       <span>🖱️</span> 拖动转视角 · 滚轮缩放<br>
       <span>✋</span> 右键/Shift拖动可平移观察<br>
       <span>👆</span> 双击物体可聚焦观察<br>
@@ -270,6 +271,42 @@ var atmosphere=new THREE.Mesh(new THREE.SphereGeometry(2.35,64,64),new THREE.Mes
 eTilt.add(atmosphere);
 var atmoGlow=new THREE.Mesh(new THREE.SphereGeometry(2.5,64,64),new THREE.MeshBasicMaterial({color:0x66aaff,transparent:true,opacity:0.06,side:THREE.BackSide}));
 eTilt.add(atmoGlow);
+
+/* ===== 月球(绕地球转，地球带月亮一起绕太阳) ===== */
+function moonTexture(){
+  var c=document.createElement('canvas');c.width=512;c.height=256;
+  var x=c.getContext('2d');
+  x.fillStyle='#b8b8b8';x.fillRect(0,0,512,256);
+  /* 陨石坑 */
+  for(var i=0;i<80;i++){
+    var cx=Math.random()*512, cy=Math.random()*256, cr=Math.random()*12+3;
+    x.fillStyle='rgba(80,80,80,'+(0.3+Math.random()*0.4)+')';
+    x.beginPath();x.arc(cx,cy,cr,0,Math.PI*2);x.fill();
+    x.fillStyle='rgba(200,200,200,0.3)';
+    x.beginPath();x.arc(cx-cr*0.3,cy-cr*0.3,cr*0.7,0,Math.PI*2);x.fill();
+  }
+  /* 月海(深色斑块) */
+  x.fillStyle='rgba(100,100,100,0.4)';
+  x.beginPath();x.ellipse(120,120,60,40,0,0,Math.PI*2);x.fill();
+  x.beginPath();x.ellipse(300,100,50,35,0,0,Math.PI*2);x.fill();
+  x.beginPath();x.ellipse(380,160,40,30,0,0,Math.PI*2);x.fill();
+  var t=new THREE.CanvasTexture(c);t.needsUpdate=true;return t;
+}
+var moonPivot=new THREE.Group();eTilt.add(moonPivot);
+var moonOrbitR=5;
+var moon=new THREE.Mesh(new THREE.SphereGeometry(0.6,32,32),new THREE.MeshPhongMaterial({map:moonTexture(),shininess:2}));
+moon.userData={type:'moon'};
+moonPivot.add(moon);
+/* 月球轨道线(白道) */
+(function(){
+  var pts=[];
+  for(var i=0;i<=64;i++){var a=i/64*Math.PI*2;pts.push(new THREE.Vector3(moonOrbitR*Math.cos(a),0,moonOrbitR*Math.sin(a)));}
+  var g=new THREE.BufferGeometry().setFromPoints(pts);
+  var moonOrbitLine=new THREE.LineLoop(g,new THREE.LineBasicMaterial({color:0x888888,transparent:true,opacity:0.3}));
+  moonPivot.add(moonOrbitLine);
+  window.__moonOrbitLine=moonOrbitLine;
+})();
+var moonA=0, moonSpd=0.04;
 
 /* 地轴线(红色) */
 var axis=new THREE.Mesh(new THREE.CylinderGeometry(0.06,0.06,6.5,8),new THREE.MeshBasicMaterial({color:0xff4444}));
@@ -417,8 +454,7 @@ terminator.userData={type:'terminator'};
 scene.add(terminator);
 
 /* ===== 辅助元素统一管理（💡开关）===== */
-var helpers=[ecliptic,eclRing,poleStar,poleGlow,poleLabel,poleLine,periM,apoM,periLb,apoLb,terminator,rotArrow];
-beamGroup.visible=true;
+var helpers=[ecliptic,eclRing,poleStar,poleGlow,poleLabel,poleLine,periM,apoM,periLb,apoLb,terminator,rotArrow];beamGroup.visible=true;
 
 /* ===== 状态 ===== */
 var orbitA=3*Math.PI/2, selfRot=0, playing=true, speed=1, baseSpd=0.004;
@@ -504,7 +540,7 @@ function hideBubble(){bubble.style.display='none';}
 function doClick(cx,cy){
   ndc.x=cx/innerWidth*2-1; ndc.y=-(cy/innerHeight)*2+1;
   ray.setFromCamera(ndc,camera);
-  var hits=ray.intersectObjects([sun,earth,poleStar,periM,apoM,hotSpot,terminator,np,sp].concat(sMarkers));
+  var hits=ray.intersectObjects([sun,earth,poleStar,periM,apoM,hotSpot,terminator,np,sp,moon].concat(sMarkers));
   if(hits.length===0){bubble.style.display='none';return;}
   var o=hits[0].object, u=o.userData;
   if(u.type==='sun'){
@@ -529,6 +565,9 @@ function doClick(cx,cy){
     showBubble(cx,cy,'běi jí','<b>北极</b>🔴 北半球的顶！<br>夏天这里<b>全天亮</b>（极昼）🌞<br>冬天这里<b>全天黑</b>（极夜）🌑');
   }else if(o===sp){
     showBubble(cx,cy,'nán jí','<b>南极</b>🔵 南半球的底！<br>北半球夏天时，这里正好是<b>冬天</b>❄️<br>南半球和北半球<b>季节相反</b>！');
+  }else if(u.type==='moon'){
+    var p5=o.getWorldPosition(new THREE.Vector3()).project(camera);
+    showBubble((p5.x+1)/2*innerWidth,(-p5.y+1)/2*innerHeight,'yuè liang','<b>月亮</b>🌙 绕着<b>地球</b>转！<br>地球又带着月亮一起绕<b>太阳</b>转<br>月亮也发亮是因为<b>太阳照</b>它 ☀️<br>（月亮和四季没有关系哦）');
   }else if(u.type==='season'){
     var d=u.data, p=o.position.clone(); p.project(camera);
     var sx=(p.x+1)/2*innerWidth, sy=(-p.y+1)/2*innerHeight;
@@ -581,6 +620,10 @@ function animate(){
   }
   eTilt.position.copy(oPos);
   earth.rotation.y=selfRot;
+  /* 月球公转 */
+  if(playing){moonA+=moonSpd*speed*(realMode?1:1);}
+  moon.position.set(moonOrbitR*Math.cos(moonA),0,moonOrbitR*Math.sin(moonA));
+  moon.rotation.y=moonA;
   var sunDist=Math.sqrt(oPos.x*oPos.x+oPos.z*oPos.z);
   var dMin=a-c, dMax=a+c;
   var dRatio=(sunDist-dMin)/(dMax-dMin);
@@ -663,6 +706,7 @@ document.getElementById('btn-real').addEventListener('click',function(){
 });
 document.getElementById('btn-restart').addEventListener('click',function(){
   orbitA=3*Math.PI/2;selfRot=0;startA=orbitA;yearsDone=0;summaryShown=false;lastIdx=-1;
+  moonA=0;
   playing=true;document.getElementById('btn-play').textContent='⏸';
   document.getElementById('summary').style.display='none';
   document.getElementById('year-num').textContent='第 1 年';
@@ -682,6 +726,7 @@ document.getElementById('btn-helper').addEventListener('click',function(){
   helpers.forEach(function(h){h.visible=on;});
   beamGroup.visible=on;hotSpot.visible=on;
   if(window.__orbitArrows)window.__orbitArrows.forEach(function(a){a.visible=on;});
+  if(window.__moonOrbitLine)window.__moonOrbitLine.visible=on;
   this.classList.toggle('active',on);
 });
 
