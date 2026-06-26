@@ -70,26 +70,56 @@ function makeEarthTexture(THREE, markers){
 }
 
 /**
+ * 经纬度 → 地球本地 3D 坐标。
+ * 说明：本转换与纹理五角星的贴图像素位置严格对应（标准等距柱状投影 + Three.js SphereGeometry 默认 UV），
+ *   保证 3D 红点 mesh 与纹理上的五角星视觉重合。原理：u=(lon+180)/360，v=(90-lat)/180，
+ *   再按 SphereGeometry 的顶点公式 x=-R·cos(φ)·sin(θ), y=R·cos(θ), z=R·sin(φ)·sin(θ) 换算。
+ * @param {number} R 地球半径
+ * @param {number} latDeg 纬度（北纬为正）
+ * @param {number} lonDeg 经度（东经为正）
+ * @return {{x:number,y:number,z:number}} earth 本地坐标系下的位置
+ */
+function latLonToLocal(R, latDeg, lonDeg){
+  var u=(lonDeg+180)/360;
+  var vLat=(90-latDeg)/180;
+  var phi=u*Math.PI*2;
+  var theta=vLat*Math.PI;
+  return {
+    x:-R*Math.cos(phi)*Math.sin(theta),
+    y: R*Math.cos(theta),
+    z: R*Math.sin(phi)*Math.sin(theta)
+  };
+}
+
+/**
  * 创建可复用地球。
  * @param {Object} THREE three.js 命名空间
  * @param {Object} [opts] 配置项
  * @param {number} [opts.radius=2.2] 地球半径
  * @param {number} [opts.tilt=0] 地轴倾角（弧度），施加在返回的 group 上
- * @param {boolean} [opts.markers=false] 是否在纹理上叠加中国/澳大利亚标记与纬线
+ * @param {boolean|Object} [opts.markers=false] 纹理标记：
+ *   true = 叠加赤道线/回归线/中国红星/澳大利亚黄星；
+ *   对象形式 {stars:boolean, dots:Array} 可同时配置纹理五角星与 3D 红点
+ * @param {Array<{lat:number,lon:number,color?:number,size?:number,label?:string}>} [opts.markers.dots]
+ *   3D 红点列表（作为 earth 子级，随自转一起动，与纹理五角星重合）。color 默认 0xff3333，size 默认 R*0.06
  * @param {boolean} [opts.atmosphere=true] 是否添加大气层光晕
  * @param {boolean} [opts.axis=false] 是否添加红色地轴与南北极球
- * @return {{group:THREE.Group, earth:THREE.Mesh, atmosphere:(THREE.Mesh|null), axis:(THREE.Mesh|null), np:(THREE.Mesh|null), sp:(THREE.Mesh|null)}}
- *   group 已按 tilt 倾斜；earth 为自转主体（对 earth.rotation.y 赋值即可自转）。
+ * @return {{group:THREE.Group, earth:THREE.Mesh, atmosphere:(THREE.Mesh|null), axis:(THREE.Mesh|null), np:(THREE.Mesh|null), sp:(THREE.Mesh|null), dots:Array<{mesh:THREE.Mesh,glow:THREE.Mesh}>}}
+ *   group 已按 tilt 倾斜；earth 为自转主体（对 earth.rotation.y 赋值即可自转）；dots 为 3D 红点（mesh 可设 userData，glow 用于脉动动画）。
  */
 function createEarth(THREE, opts){
   opts=opts||{};
   var R=opts.radius!=null?opts.radius:2.2;
+  /* markers 兼容 boolean 与对象两种形式 */
+  var mCfg=opts.markers;
+  var starsOn=(mCfg===true)||(mCfg&&mCfg.stars===true);
+  var dotsCfg=(mCfg&&Array.isArray(mCfg.dots))?mCfg.dots:[];
   var group=new THREE.Group();
   if(opts.tilt)group.rotation.z=opts.tilt;
 
   var earth=new THREE.Mesh(
     new THREE.SphereGeometry(R,64,64),
-    new THREE.MeshPhongMaterial({map:makeEarthTexture(THREE,!!opts.markers),shininess:15,specular:0x222222})
+    new THREE.MeshPhongMaterial({map:makeEarthTexture(THREE,starsOn),shininess:15,specular:0x222222})
   );
   earth.userData={type:'earth'};
   group.add(earth);
@@ -114,7 +144,22 @@ function createEarth(THREE, opts){
     sp.position.y=-R*1.45;group.add(sp);
   }
 
-  return {group:group,earth:earth,atmosphere:atmosphere,axis:axis,np:np,sp:sp};
+  /* 3D 红点：作为 earth 子级，位置与纹理五角星重合，随自转一起动 */
+  var dots=[];
+  dotsCfg.forEach(function(d){
+    var size=d.size!=null?d.size:R*0.06;
+    var color=d.color!=null?d.color:0xff3333;
+    var mesh=new THREE.Mesh(new THREE.SphereGeometry(size,16,16),new THREE.MeshBasicMaterial({color:color}));
+    mesh.position.copy(latLonToLocal(R+size*0.6, d.lat, d.lon));
+    mesh.userData={type:d.label||'marker', lat:d.lat, lon:d.lon};
+    var glow=new THREE.Mesh(new THREE.SphereGeometry(size*1.8,16,16),
+      new THREE.MeshBasicMaterial({color:color,transparent:true,opacity:0.4}));
+    mesh.add(glow);
+    earth.add(mesh);
+    dots.push({mesh:mesh, glow:glow});
+  });
+
+  return {group:group,earth:earth,atmosphere:atmosphere,axis:axis,np:np,sp:sp,dots:dots};
 }
 
 KP.createEarth=createEarth;

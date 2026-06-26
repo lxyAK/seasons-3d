@@ -207,8 +207,13 @@ scene.add(keyLight);
 
 /* ===== 地球（复用共享地球工厂，自转主体）===== */
 var EARTH_R=2.6;
-var earthObj=KP.createEarth(THREE,{radius:EARTH_R,atmosphere:false});
+var earthObj=KP.createEarth(THREE,{radius:EARTH_R,atmosphere:false,markers:{
+  stars:true,                                            /* 纹理上的中国/澳大利亚五角星 */
+  dots:[{lat:35,lon:105,label:'city',color:0xff3333,size:0.16}]  /* 海边红点，叠到中国位置 */
+}});
 var earth=earthObj.earth;
+var cityMarker=earthObj.dots[0].mesh;                    /* 海边红点：用于潮汐状态判断 */
+var cityGlow=earthObj.dots[0].glow;                      /* 光晕：用于脉动动画 */
 scene.add(earthObj.group);
 
 /* ===== 海水潮汐隆起（沿"地月连线"拉长的半透明椭球，自然在朝月/背月两端各鼓一包）===== */
@@ -221,14 +226,7 @@ waterBulge.scale.set(1.22,1,1);          // 沿本地 X 轴拉长 → 两端各�
 waterBulge.userData={type:'water'};
 tideGroup.add(waterBulge);
 
-/* ===== 海边的"你"（红点，贴在赤道上随地球自转）===== */
-var CITY_LON=0;                          // 初始经度
-var cityMarker=new THREE.Mesh(new THREE.SphereGeometry(0.16,16,16),new THREE.MeshBasicMaterial({color:0xff3333}));
-cityMarker.userData={type:'city'};
-earth.add(cityMarker);
-var cityGlow=new THREE.Mesh(new THREE.SphereGeometry(0.26,16,16),new THREE.MeshBasicMaterial({color:0xff5555,transparent:true,opacity:0.4}));
-cityMarker.add(cityGlow);
-cityMarker.position.set((EARTH_R+0.18)*Math.cos(CITY_LON),0,(EARTH_R+0.18)*Math.sin(CITY_LON));
+/* 海边的"你"红点已由工厂创建（earthObj.dots[0]），叠在中国位置 */
 
 /* ===== 月球（绕地球公转）===== */
 var MOON_R=0.58, ORBIT_R=8;

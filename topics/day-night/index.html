@@ -224,8 +224,13 @@ sun.add(glow2);
 
 /* ===== 地球（自转主体，复用共享地球工厂 · 真实 NASA 纹理）===== */
 var EARTH_R=3.4;
-var earthObj=KP.createEarth(THREE,{radius:EARTH_R,atmosphere:true});
+var earthObj=KP.createEarth(THREE,{radius:EARTH_R,atmosphere:true,markers:{
+  stars:true,                                   /* 纹理上的中国/澳大利亚五角星 */
+  dots:[{lat:35,lon:105,label:'china',color:0xff2222,size:0.18}]   /* 3D 红点叠到中国位置 */
+}});
 var earth=earthObj.earth;
+var chinaMarker=earthObj.dots[0].mesh;          /* 红点：用于时钟判断与点击解说 */
+var chinaGlow=earthObj.dots[0].glow;            /* 光晕：用于脉动动画 */
 scene.add(earthObj.group);
 
 /* ===== 自转轴（地球腰带上方那根，仅作示意，略微倾斜）===== */
@@ -236,24 +241,6 @@ scene.add(axisGroup);
 var axis=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,EARTH_R*2.6,8),new THREE.MeshBasicMaterial({color:0xff6666,transparent:true,opacity:0.8}));
 axisGroup.add(axis);
 earth.rotation.z=TILT;                   // 地球本体也按同样角度倾斜，与轴一致
-
-/* ===== 中国标记小红点（贴在地球表面，随地球自转一起动）===== */
-var CN_LAT=35*Math.PI/180;               // 北纬35°
-var CN_LON=0;                            // 初始经度（让它从正午附近开始）
-var chinaMarker=new THREE.Mesh(new THREE.SphereGeometry(0.18,16,16),new THREE.MeshBasicMaterial({color:0xff2222}));
-chinaMarker.userData={type:'china'};
-earth.add(chinaMarker);                  // 作为地球子物体，自动跟随自转
-var chinaGlow=new THREE.Mesh(new THREE.SphereGeometry(0.3,16,16),new THREE.MeshBasicMaterial({color:0xff5555,transparent:true,opacity:0.4}));
-chinaMarker.add(chinaGlow);
-/* 计算中国标记在地球本地坐标的位置（球面 → 直角坐标）*/
-(function placeChina(){
-  var r=EARTH_R+0.05;
-  chinaMarker.position.set(
-    r*Math.cos(CN_LAT)*Math.cos(CN_LON),
-    r*Math.sin(CN_LAT),
-    r*Math.cos(CN_LAT)*Math.sin(CN_LON)
-  );
-})();
 
 /* ===== 晨昏线圈（白天黑夜的分界，垂直于阳光方向）===== */
 /* 太阳在 +X，分界大圆落在 Y-Z 平面：把默认在 XY 面的圆环绕 Y 轴转 90° */

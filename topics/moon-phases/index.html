@@ -251,14 +251,14 @@ function makeMoonTexture(){
 
 /* ===== 地球（居中，复用共享地球工厂 · 真实 NASA 纹理）===== */
 var EARTH_R=1.7;
-var earthObj=KP.createEarth(THREE,{radius:EARTH_R,atmosphere:true});
+var earthObj=KP.createEarth(THREE,{radius:EARTH_R,atmosphere:true,markers:{
+  stars:true,                                                /* 纹理上的中国/澳大利亚五角星 */
+  dots:[{lat:35,lon:105,label:'observer',color:0xff3333,size:0.13}]  /* "你"的红点，叠到中国位置 */
+}});
 var earth=earthObj.earth;
+var observer=earthObj.dots[0].mesh;            /* 观察者红点：随地球自转一起动 */
 scene.add(earthObj.group);
 var earthSpin=0.055;               // 地球自转速度：约每个月相周期自转十余圈，示意"一个月里有很多天"
-/* 观察者小红点（"你"站在地球上，随地球自转一起动）*/
-var observer=new THREE.Mesh(new THREE.SphereGeometry(0.13,12,12),new THREE.MeshBasicMaterial({color:0xff3333}));
-observer.position.set(0,EARTH_R*0.55,EARTH_R*0.9);
-earth.add(observer);
 
 /* ===== 月球（绕地球公转）===== */
 var MOON_R=0.62, ORBIT_R=7;
