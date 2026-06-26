@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<!--
+  文件名：topics/day-night/index.html
+  描述：儿童科普乐园 · 「昼夜更替」3D 互动讲解页。讲解地球自转产生白天黑夜、晨昏线分界。
+  依赖：共享引擎 ../../engine/three.min.js（Three.js r149）
+  面向：6-9 岁小学低年级
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>白天和黑夜 · 昼夜更替</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+  background:linear-gradient(180deg,#0a0e27 0%,#1a1a3e 50%,#2d1b4e 100%);
+  user-select:none;-webkit-user-select:none;
+}
+#canvas-container{position:fixed;top:0;left:0;width:100%;height:100%;z-index:1;cursor:grab}
+#canvas-container:active{cursor:grabbing}
+
+#btn-home{position:fixed;top:18px;left:18px;z-index:40;background:rgba(255,255,255,.15);
+  backdrop-filter:blur(8px);border-radius:14px;padding:8px 14px;color:#FFD700;font-size:15px;
+  text-decoration:none;font-weight:bold;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+
+#title{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:10;text-align:center;pointer-events:none}
+#title .py{font-size:15px;color:#aaaadd;letter-spacing:3px;margin-bottom:2px}
+#title h1{font-size:34px;color:#FFD700;text-shadow:0 0 20px rgba(255,215,0,.5),2px 2px 4px rgba(0,0,0,.8);letter-spacing:5px}
+
+#clock{position:fixed;top:84px;left:50%;transform:translateX(-50%);z-index:10;
+  background:rgba(255,255,255,.12);backdrop-filter:blur(8px);border-radius:20px;padding:6px 20px;
+  color:#FFD700;font-size:17px;pointer-events:none;font-weight:bold}
+#clock .city{color:#fff}
+
+#scene-indicator{position:fixed;top:124px;left:50%;transform:translateX(-50%);z-index:10;
+  background:rgba(255,255,255,.1);backdrop-filter:blur(8px);border-radius:20px;padding:6px 22px;
+  color:#fff;font-size:17px;pointer-events:none;transition:background .6s}
+
+#bubble{position:fixed;z-index:30;background:#fff;border-radius:20px;padding:16px 44px 16px 24px;max-width:340px;
+  box-shadow:0 8px 32px rgba(0,0,0,.4);display:none;font-size:20px;line-height:1.6;color:#333}
+#bubble .py{font-size:13px;color:#999;display:block;margin-bottom:4px;letter-spacing:2px}
+#bubble b{color:#e74c3c}
+#bubble .close{position:absolute;top:8px;right:10px;width:26px;height:26px;border:none;border-radius:50%;
+  background:#eee;color:#666;font-size:16px;line-height:26px;text-align:center;cursor:pointer;padding:0}
+#bubble .close:hover{background:#e74c3c;color:#fff}
+#bubble:after{content:'';position:absolute;bottom:-10px;left:28px;border:10px solid transparent;border-top-color:#fff;border-bottom:0}
+
+#summary{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);z-index:10;
+  background:rgba(0,0,0,.4);backdrop-filter:blur(8px);border-radius:16px;padding:10px 24px;
+  color:#FFD700;font-size:17px;font-weight:bold;text-align:center;pointer-events:none;display:none;max-width:90%}
+
+#controls{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:20;
+  display:flex;gap:8px;background:rgba(0,0,0,.35);backdrop-filter:blur(8px);border-radius:20px;padding:8px 12px;flex-wrap:wrap;justify-content:center}
+.ctrl-btn{width:44px;height:44px;border:none;border-radius:12px;background:rgba(255,255,255,.12);
+  font-size:19px;cursor:pointer;color:#fff;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.ctrl-btn:hover{background:rgba(255,255,255,.25)}
+.ctrl-btn.active{background:#FFD700;color:#222}
+.ctrl-sep{width:1px;background:rgba(255,255,255,.2);margin:4px 2px}
+
+#hint{position:fixed;bottom:74px;left:50%;transform:translateX(-50%);z-index:10;
+  color:rgba(255,255,255,.6);font-size:13px;pointer-events:none;text-align:center;white-space:nowrap}
+
+/* 知识小结 / 小测验 共用抽屉样式 */
+.drawer{position:fixed;top:0;right:0;width:340px;max-width:88vw;height:100%;z-index:50;
+  background:linear-gradient(160deg,#2d1b4e,#1a1a3e);box-shadow:-8px 0 32px rgba(0,0,0,.5);
+  padding:60px 28px 28px;color:#fff;overflow-y:auto;transform:translateX(110%);transition:transform .35s ease;display:none}
+.drawer.show{transform:translateX(0)}
+.drawer h2{color:#FFD700;font-size:26px;letter-spacing:3px}
+.drawer .py{font-size:13px;color:#aaaadd;letter-spacing:2px;display:block;margin:4px 0 18px}
+.drawer .close{position:absolute;top:16px;right:18px;width:34px;height:34px;border:none;border-radius:50%;
+  background:rgba(255,255,255,.15);color:#fff;font-size:20px;cursor:pointer}
+.drawer .close:hover{background:#e74c3c}
+#summary-card ul{list-style:none;margin-top:6px}
+#summary-card li{position:relative;padding:9px 0 9px 26px;font-size:17px;line-height:1.5;border-bottom:1px dashed rgba(255,255,255,.12)}
+#summary-card li:before{content:'⭐';position:absolute;left:0;font-size:15px}
+#summary-card b{color:#FFD700}
+
+/* 小测验 */
+.q-block{margin-bottom:22px}
+.q-block .q{font-size:18px;font-weight:bold;margin-bottom:10px;line-height:1.4}
+.q-opt{display:block;width:100%;text-align:left;margin:7px 0;padding:11px 14px;border:none;border-radius:12px;
+  background:rgba(255,255,255,.1);color:#fff;font-size:16px;cursor:pointer;transition:all .2s}
+.q-opt:hover{background:rgba(255,255,255,.2)}
+.q-opt.right{background:#27ae60;color:#fff}
+.q-opt.wrong{background:#e74c3c;color:#fff}
+#quiz-score{font-size:20px;color:#FFD700;font-weight:bold;text-align:center;margin-top:10px;min-height:28px}
+
+/* 介绍页 */
+#intro{position:fixed;inset:0;z-index:100;background:rgba(10,14,39,.92);display:flex;align-items:center;justify-content:center}
+.intro-box{background:linear-gradient(160deg,#3a2a6a,#1a1a3e);border-radius:28px;padding:34px 30px;max-width:380px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.intro-box h2{color:#FFD700;font-size:30px;margin-bottom:6px}
+.intro-box .sub{color:#fff;font-size:17px;opacity:.9;margin-bottom:18px}
+.intro-box .tips{text-align:left;color:#ddd;font-size:15px;line-height:2;background:rgba(0,0,0,.25);border-radius:16px;padding:14px 18px}
+#intro-start{margin-top:22px;background:#FFD700;color:#222;border:none;border-radius:18px;padding:13px 40px;font-size:20px;font-weight:bold;cursor:pointer}
+#intro-start:hover{background:#ffe44d}
+
+@keyframes fadeInUp{from{opacity:0;transform:translate(-50%,20px)}to{opacity:1;transform:translate(-50%,0)}}
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<a href="../../index.html" id="btn-home" title="返回乐园">🏠 乐园</a>
+
+<div id="title">
+  <div class="py">zhòu yè gēng tì</div>
+  <h1>白天和黑夜</h1>
+</div>
+
+<div id="clock">🕐 <span class="city">中国</span> 现在：<span id="clock-time">12:00</span></div>
+<div id="scene-indicator">☀️ 白天 — 太阳照到中国啦！</div>
+
+<div id="bubble"></div>
+
+<div id="summary">地球自己转一圈，白天黑夜换着玩</div>
+
+<div id="controls">
+  <button class="ctrl-btn" id="btn-play" title="播放/暂停">⏸</button>
+  <button class="ctrl-btn" id="btn-slow" title="慢速">🐢</button>
+  <button class="ctrl-btn active" id="btn-normal" title="正常">🚶</button>
+  <button class="ctrl-btn" id="btn-fast" title="快速">🐇</button>
+  <div class="ctrl-sep"></div>
+  <button class="ctrl-btn active" id="btn-voice" title="语音朗读开关">🔊</button>
+  <button class="ctrl-btn active" id="btn-helper" title="显示/隐藏辅助线">💡</button>
+  <button class="ctrl-btn" id="btn-summary" title="知识点小结">📖</button>
+  <button class="ctrl-btn" id="btn-quiz" title="小测验">📝</button>
+  <button class="ctrl-btn" id="btn-view" title="重置视角">🎯</button>
+  <button class="ctrl-btn" id="btn-restart" title="重新开始">🔄</button>
+</div>
+
+<div id="hint">👆 拖动转视角 · 滚轮缩放 · 双击聚焦 · 点太阳/地球/黄圈有解说</div>
+
+<!-- 知识小结抽屉 -->
+<div class="drawer" id="summary-card">
+  <button class="close" id="summary-close" title="关闭">×</button>
+  <h2>昼夜知识小结</h2>
+  <span class="py">zhòu yè zhī shi xiǎo jié</span>
+  <ul>
+    <li>地球像个大皮球，自己<b>不停地转</b>（叫<b>自转</b>）</li>
+    <li>转一圈 = <b>一天</b>（24 小时）</li>
+    <li>太阳只能照亮地球的<b>一半</b></li>
+    <li>被照到的那面是<b>白天</b>☀️，背着太阳的是<b>黑夜</b>🌙</li>
+    <li><b>黄圈</b>是白天和黑夜的分界线，叫<b>晨昏线</b></li>
+    <li>中国白天的时候，地球另一边正好是<b>黑夜</b></li>
+    <li>口诀：地球自己转一圈，白天黑夜换着玩</li>
+  </ul>
+</div>
+
+<!-- 小测验抽屉 -->
+<div class="drawer" id="quiz-card">
+  <button class="close" id="quiz-close" title="关闭">×</button>
+  <h2>动脑小测验</h2>
+  <span class="py">dòng nǎo xiǎo cè yàn</span>
+  <div id="quiz-body"></div>
+  <div id="quiz-score"></div>
+</div>
+
+<!-- 介绍页 -->
+<div id="intro">
+  <div class="intro-box">
+    <h2>小朋友，快来！</h2>
+    <div class="sub">看看白天和黑夜是怎么来的～</div>
+    <div class="tips">
+      <span>🌍</span> 地球自己在转(叫自转)<br>
+      <span>☀️</span> 太阳只照亮地球的一半<br>
+      <span>🔴</span> 红星是中国，看它转进白天又转进黑夜<br>
+      <span>🟡</span> 黄圈是白天黑夜的分界线<br>
+      <span>🖱️</span> 拖动转视角 · 滚轮缩放<br>
+      <span>🔊</span> 点喇叭可以听解说哦
+    </div>
+    <button id="intro-start">开始观看 🚀</button>
+  </div>
+</div>
+
+<script src="../../engine/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+
+/* ===== 基础三件套：场景 / 相机 / 渲染器 ===== */
+var container=document.getElementById('canvas-container');
+var scene=new THREE.Scene();
+scene.background=new THREE.Color(0x0a0e27);
+var camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.1,500);
+var renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+container.appendChild(renderer.domElement);
+
+/* ===== 灯光 ===== */
+/* 用很弱的环境光，让黑夜面保持"暗但能看见"，白天黑夜对比更明显 */
+scene.add(new THREE.AmbientLight(0x223344,0.22));
+/* 太阳光：放在地球右侧(+X)，是产生昼夜分界的关键光源 */
+var SUN_X=20;
+var sunLight=new THREE.PointLight(0xfff5d0,3.2,0,0.6);
+sunLight.position.set(SUN_X,0,0);
+scene.add(sunLight);
+
+/* ===== 星空背景 ===== */
+(function(){
+  var g=new THREE.BufferGeometry(),p=[];
+  for(var i=0;i<1200;i++){
+    var r=120+Math.random()*200,t=Math.random()*Math.PI*2,ph=Math.acos(Math.random()*2-1);
+    p.push(r*Math.sin(ph)*Math.cos(t),r*Math.sin(ph)*Math.sin(t),r*Math.cos(ph));
+  }
+  g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:0.7,sizeAttenuation:true})));
+})();
+
+/* ===== 太阳（位于地球右侧，带光晕）===== */
+var sun=new THREE.Mesh(new THREE.SphereGeometry(3,32,32),new THREE.MeshBasicMaterial({color:0xFFD700}));
+sun.position.set(SUN_X,0,0);
+sun.userData={type:'sun'};
+scene.add(sun);
+var glow1=new THREE.Mesh(new THREE.SphereGeometry(3.8,32,32),new THREE.MeshBasicMaterial({color:0xFFA500,transparent:true,opacity:0.25}));
+sun.add(glow1);
+var glow2=new THREE.Mesh(new THREE.SphereGeometry(4.8,32,32),new THREE.MeshBasicMaterial({color:0xFF8C00,transparent:true,opacity:0.1}));
+sun.add(glow2);
+
+/**
+ * 在画布上画一个五角星（用来在地球纹理上标记中国位置）
+ * @param {CanvasRenderingContext2D} ctx 画布上下文
+ * @param {number} cx 圆心 x
+ * @param {number} cy 圆心 y
+ * @param {number} r 外接半径
+ * @param {string} color 填充色
+ */
+function drawStar(ctx,cx,cy,r,color){
+  ctx.beginPath();
+  for(var i=0;i<10;i++){
+    var ang=Math.PI/5*i-Math.PI/2, rr=i%2===0?r:r*0.4;
+    var px=cx+Math.cos(ang)*rr, py=cy+Math.sin(ang)*rr;
+    if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
+  }
+  ctx.closePath();ctx.fillStyle=color;ctx.fill();
+  ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
+}
+
+/**
+ * 程序化生成一张卡通地球纹理（蓝色海洋 + 绿色大陆 + 中国红星）
+ * 说明：本页面不依赖大体积 NASA 纹理，改用轻量卡通画法，适合低龄、文件小
+ * @return {THREE.CanvasTexture} 可贴到球体上的纹理
+ */
+function makeEarthTexture(){
+  var c=document.createElement('canvas');c.width=1024;c.height=512;
+  var x=c.getContext('2d');
+  /* 海洋底色 */
+  var g=x.createLinearGradient(0,0,0,512);
+  g.addColorStop(0,'#1a6aa8');g.addColorStop(0.5,'#2e8fd0');g.addColorStop(1,'#1a6aa8');
+  x.fillStyle=g;x.fillRect(0,0,1024,512);
+  /* 卡通大陆：用几团绿色椭圆模拟陆地 */
+  var lands=[[230,250,150,90],[470,180,120,70],[520,330,90,120],[760,250,150,100],[640,400,80,50],[880,150,70,50]];
+  x.fillStyle='#4caf50';
+  lands.forEach(function(L){x.beginPath();x.ellipse(L[0],L[1],L[2],L[3],0,0,Math.PI*2);x.fill();});
+  /* 大陆高光边缘，增加层次 */
+  x.fillStyle='rgba(120,200,120,0.5)';
+  lands.forEach(function(L){x.beginPath();x.ellipse(L[0]-L[2]*0.2,L[1]-L[3]*0.2,L[2]*0.6,L[3]*0.6,0,0,Math.PI*2);x.fill();});
+  /* 中国位置红色五角星（东经约105，北纬约35）→ 贴图坐标 */
+  drawStar(x,760,180,16,'#e74c3c');
+  var t=new THREE.CanvasTexture(c);t.needsUpdate=true;return t;
+}
+
+/* ===== 地球（自转主体）===== */
+var EARTH_R=3.4;
+var earth=new THREE.Mesh(
+  new THREE.SphereGeometry(EARTH_R,64,64),
+  new THREE.MeshPhongMaterial({map:makeEarthTexture(),shininess:8,specular:0x222222})
+);
+earth.userData={type:'earth'};
+scene.add(earth);
+/* 大气层光晕（淡蓝半透明壳）*/
+var atmosphere=new THREE.Mesh(new THREE.SphereGeometry(EARTH_R+0.12,64,64),new THREE.MeshBasicMaterial({color:0x4488ff,transparent:true,opacity:0.12,side:THREE.BackSide}));
+scene.add(atmosphere);
+
+/* ===== 自转轴（地球腰带上方那根，仅作示意，略微倾斜）===== */
+var TILT=23.5*Math.PI/180;
+var axisGroup=new THREE.Group();        // 轴及极点单独成组，方便统一倾斜
+axisGroup.rotation.z=TILT;
+scene.add(axisGroup);
+var axis=new THREE.Mesh(new THREE.CylinderGeometry(0.05,0.05,EARTH_R*2.6,8),new THREE.MeshBasicMaterial({color:0xff6666,transparent:true,opacity:0.8}));
+axisGroup.add(axis);
+earth.rotation.z=TILT;                   // 地球本体也按同样角度倾斜，与轴一致
+
+/* ===== 中国标记小红点（贴在地球表面，随地球自转一起动）===== */
+var CN_LAT=35*Math.PI/180;               // 北纬35°
+var CN_LON=0;                            // 初始经度（让它从正午附近开始）
+var chinaMarker=new THREE.Mesh(new THREE.SphereGeometry(0.18,16,16),new THREE.MeshBasicMaterial({color:0xff2222}));
+chinaMarker.userData={type:'china'};
+earth.add(chinaMarker);                  // 作为地球子物体，自动跟随自转
+var chinaGlow=new THREE.Mesh(new THREE.SphereGeometry(0.3,16,16),new THREE.MeshBasicMaterial({color:0xff5555,transparent:true,opacity:0.4}));
+chinaMarker.add(chinaGlow);
+/* 计算中国标记在地球本地坐标的位置（球面 → 直角坐标）*/
+(function placeChina(){
+  var r=EARTH_R+0.05;
+  chinaMarker.position.set(
+    r*Math.cos(CN_LAT)*Math.cos(CN_LON),
+    r*Math.sin(CN_LAT),
+    r*Math.cos(CN_LAT)*Math.sin(CN_LON)
+  );
+})();
+
+/* ===== 晨昏线圈（白天黑夜的分界，垂直于阳光方向）===== */
+/* 太阳在 +X，分界大圆落在 Y-Z 平面：把默认在 XY 面的圆环绕 Y 轴转 90° */
+var terminator=new THREE.Mesh(
+  new THREE.RingGeometry(EARTH_R+0.02,EARTH_R+0.16,64),
+  new THREE.MeshBasicMaterial({color:0xffee44,transparent:true,opacity:0.55,side:THREE.DoubleSide})
+);
+terminator.rotation.y=Math.PI/2;
+terminator.userData={type:'terminator'};
+scene.add(terminator);
+
+/**
+ * 生成带拼音的文字精灵（用于"白天/黑夜"等飘浮标签）
+ * @param {string} name 主文字
+ * @param {string} py 拼音
+ * @param {string} color 文字颜色
+ * @param {number} scale 精灵缩放
+ * @return {THREE.Sprite}
+ */
+function makeLabel(name,py,color,scale){
+  var c=document.createElement('canvas');c.width=256;c.height=128;
+  var x=c.getContext('2d');
+  x.font='bold 52px Microsoft YaHei,sans-serif';x.fillStyle=color;x.textAlign='center';x.textBaseline='middle';
+  x.shadowColor='rgba(0,0,0,0.85)';x.shadowBlur=8;x.fillText(name,128,46);
+  x.font='22px sans-serif';x.shadowBlur=4;x.fillText(py,128,92);
+  var t=new THREE.CanvasTexture(c);
+  var s=new THREE.Sprite(new THREE.SpriteMaterial({map:t,transparent:true}));
+  s.scale.set(scale||5,2.5,1);return s;
+}
+/* 白天标签放在向阳一侧，黑夜标签放在背阳一侧 */
+var dayLabel=makeLabel('白天','bái tiān','#FFD700');
+dayLabel.position.set(EARTH_R+2.2,EARTH_R+1.2,0);
+dayLabel.userData={type:'daylabel'};scene.add(dayLabel);
+var nightLabel=makeLabel('黑夜','hēi yè','#88aaff');
+nightLabel.position.set(-(EARTH_R+2.2),EARTH_R+1.2,0);
+nightLabel.userData={type:'nightlabel'};scene.add(nightLabel);
+
+/* ===== 阳光光束（从太阳射向地球的几道金色箭头，示意照射方向）===== */
+var beamGroup=new THREE.Group();scene.add(beamGroup);
+var beams=[];
+for(var bi=0;bi<5;bi++){
+  var len=4,geo=new THREE.ConeGeometry(0.16,len,8);geo.translate(0,len/2,0);
+  var beam=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xffdd44,transparent:true,opacity:0.5}));
+  beam.rotation.z=Math.PI/2;             // 让锥体指向 -X（朝地球）
+  beam.position.set(SUN_X-3,(bi-2)*1.6,0);
+  beamGroup.add(beam);beams.push(beam);
+}
+
+/* ===== 辅助元素统一管理（💡 开关）===== */
+var helpers=[terminator,dayLabel,nightLabel,axis,beamGroup];
+
+/* ===== 运行状态 ===== */
+var rot=0;                               // 地球自转角（弧度）
+var playing=true, speed=1, baseSpd=0.006;
+
+/* ===== 相机控制（拖动旋转 / 滚轮缩放 / 平移 / 双击聚焦）===== */
+var camH=0.5,camV=0.35,camD=22;
+var camTarget=new THREE.Vector3(0,0,0);
+var focusTarget=null,focusLerp=0;
+/** 根据球面角度更新相机位置并看向目标点 */
+function camUpdate(){
+  camera.position.set(
+    camTarget.x+camD*Math.cos(camV)*Math.sin(camH),
+    camTarget.y+camD*Math.sin(camV),
+    camTarget.z+camD*Math.cos(camV)*Math.cos(camH)
+  );
+  camera.lookAt(camTarget.x,camTarget.y,camTarget.z);
+}
+camUpdate();
+
+var drag=false,moved=false,dsx=0,dsy=0,lx=0,ly=0,panMode=false,panStart=null;
+function down(x,y,isPan){drag=true;moved=false;dsx=lx=x;dsy=ly=y;panMode=isPan;}
+function move(x,y){
+  if(!drag)return;
+  if(Math.abs(x-dsx)>5||Math.abs(y-dsy)>5)moved=true;
+  if(panMode){
+    var ps=camD*0.0015;
+    camTarget.x-=(x-lx)*ps*Math.cos(camH);
+    camTarget.z+=(x-lx)*ps*Math.sin(camH);
+    camTarget.y+=(y-ly)*ps;
+  }else{
+    camH-=(x-lx)*0.006;
+    camV=Math.max(-0.4,Math.min(1.35,camV+(y-ly)*0.006));
+  }
+  lx=x;ly=y;camUpdate();
+}
+function up(x,y){if(drag&&!moved&&!panMode)doClick(x,y);drag=false;panMode=false;}
+
+var cv=renderer.domElement;
+cv.addEventListener('mousedown',function(e){down(e.clientX,e.clientY,e.button===2||e.shiftKey);if(e.button===2)e.preventDefault();});
+addEventListener('mousemove',function(e){move(e.clientX,e.clientY);});
+addEventListener('mouseup',function(e){up(e.clientX,e.clientY);});
+cv.addEventListener('contextmenu',function(e){e.preventDefault();});
+cv.addEventListener('touchstart',function(e){if(e.touches.length===1){e.preventDefault();down(e.touches[0].clientX,e.touches[0].clientY,false);}else if(e.touches.length===2){e.preventDefault();panStart={x:(e.touches[0].clientX+e.touches[1].clientX)/2,y:(e.touches[0].clientY+e.touches[1].clientY)/2};}});
+cv.addEventListener('touchmove',function(e){
+  if(e.touches.length===1){e.preventDefault();move(e.touches[0].clientX,e.touches[0].clientY);}
+  else if(e.touches.length===2&&panStart){e.preventDefault();var cx=(e.touches[0].clientX+e.touches[1].clientX)/2,cy=(e.touches[0].clientY+e.touches[1].clientY)/2;var ps=camD*0.0015;camTarget.x-=(cx-panStart.x)*ps*Math.cos(camH);camTarget.z+=(cx-panStart.x)*ps*Math.sin(camH);camTarget.y+=(cy-panStart.y)*ps;panStart={x:cx,y:cy};camUpdate();}
+});
+cv.addEventListener('touchend',function(e){if(e.changedTouches.length>0)up(e.changedTouches[0].clientX,e.changedTouches[0].clientY);panStart=null;});
+cv.addEventListener('wheel',function(e){e.preventDefault();camD=Math.max(8,Math.min(80,camD+e.deltaY*0.02));camUpdate();},{passive:false});
+cv.addEventListener('dblclick',function(e){
+  ndc.x=e.clientX/innerWidth*2-1;ndc.y=-(e.clientY/innerHeight)*2+1;
+  ray.setFromCamera(ndc,camera);
+  var hits=ray.intersectObjects([sun,earth,chinaMarker]);
+  if(hits.length>0){focusTarget=hits[0].object.getWorldPosition(new THREE.Vector3()).clone();focusLerp=0;}
+});
+
+/* ===== 语音朗读（TTS，给不识字的小朋友念解说）===== */
+var voiceOn=true;
+/** 朗读一段文字（自动去掉 HTML 标签）。@param {string} html 含标签的文字 */
+function speak(html){
+  if(!voiceOn||!('speechSynthesis' in window))return;
+  var text=html.replace(/<[^>]+>/g,'').replace(/\s+/g,'');
+  try{
+    speechSynthesis.cancel();
+    var u=new SpeechSynthesisUtterance(text);
+    u.lang='zh-CN';u.rate=0.95;u.pitch=1.1;
+    speechSynthesis.speak(u);
+  }catch(e){/* 部分环境不支持语音，忽略即可 */}
+}
+
+/* ===== 点击解说气泡 ===== */
+var ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+var bubble=document.getElementById('bubble');
+/** 在屏幕(x,y)附近弹出气泡并朗读 */
+function showBubble(x,y,py,html){
+  bubble.innerHTML='<button class="close" id="bubble-close">×</button><span class="py">'+py+'</span>'+html;
+  bubble.style.display='block';
+  var bw=bubble.offsetWidth||340,bh=bubble.offsetHeight||80;
+  bubble.style.left=Math.max(10,Math.min(x+20,innerWidth-bw-10))+'px';
+  bubble.style.top=Math.max(130,Math.min(y-bh-20,innerHeight-bh-110))+'px';
+  var btn=document.getElementById('bubble-close');
+  if(btn)btn.addEventListener('click',function(){bubble.style.display='none';speechSynthesis&&speechSynthesis.cancel();});
+  speak(py+'。'+html);
+}
+/** 处理点击：射线检测命中的物体，弹出对应解说 */
+function doClick(cx,cy){
+  ndc.x=cx/innerWidth*2-1;ndc.y=-(cy/innerHeight)*2+1;
+  ray.setFromCamera(ndc,camera);
+  var hits=ray.intersectObjects([sun,earth,chinaMarker,terminator,dayLabel,nightLabel]);
+  if(hits.length===0){bubble.style.display='none';return;}
+  var u=hits[0].object.userData;
+  var sp=hits[0].object.getWorldPosition(new THREE.Vector3()).project(camera);
+  var sx=(sp.x+1)/2*innerWidth, sy=(-sp.y+1)/2*innerHeight;
+  if(u.type==='sun') showBubble(sx,sy,'tài yáng','太阳是大火球🔥 它只能照亮地球<b>朝着它的那一面</b>！');
+  else if(u.type==='earth') showBubble(cx,cy,'dì qiú','地球在<b>自己转</b>🌍（叫自转）转一圈就是<b>一天</b>！红星是中国～');
+  else if(u.type==='china') showBubble(sx,sy,'zhōng guó','红星是<b>中国</b>🔴 看它转到向着太阳就是<b>白天</b>，转到背着太阳就是<b>黑夜</b>！');
+  else if(u.type==='terminator') showBubble(sx,sy,'chén hūn xiàn','黄圈是<b>晨昏线</b>🟡 是白天和黑夜的<b>分界线</b>！走过这条线，天就亮了或黑了～');
+  else if(u.type==='daylabel') showBubble(sx,sy,'bái tiān','这一面<b>对着太阳</b>☀️ 被照得亮亮的，是<b>白天</b>！');
+  else if(u.type==='nightlabel') showBubble(sx,sy,'hēi yè','这一面<b>背着太阳</b>🌙 照不到光，黑黑的，是<b>黑夜</b>！');
+}
+
+/* ===== 时钟 / 白天黑夜指示 ===== */
+var clockEl=document.getElementById('clock-time');
+var sInd=document.getElementById('scene-indicator');
+var lastPhase=-1;
+/**
+ * 根据中国标记相对太阳的方位，计算"当地时间"和昼夜状态并更新界面
+ * 原理：标记朝向太阳(+X)时为正午12点，背离时为午夜0点
+ */
+function updateClock(){
+  var wp=chinaMarker.getWorldPosition(new THREE.Vector3());
+  /* 标记在 X-Z 平面相对太阳方向(+X)的夹角；太阳在 +X，故用 atan2(z,x) */
+  var phi=Math.atan2(wp.z,wp.x);                 // [-π,π]，0 表示正对太阳
+  var hours=((phi/(Math.PI*2))*24+12+24)%24;     // 0 → 12点(正午)，±π → 0点(午夜)
+  var hh=Math.floor(hours), mm=Math.floor((hours-hh)*60);
+  clockEl.textContent=(hh<10?'0':'')+hh+':'+(mm<10?'0':'')+mm;
+  /* 用世界 X 分量判断向阳(白天)还是背阳(黑夜)，分界附近算清晨/黄昏 */
+  var phase, txt, bg;
+  if(wp.x>EARTH_R*0.35){phase=0;txt='☀️ 白天 — 太阳照到中国啦！';bg='rgba(245,166,35,.25)';}
+  else if(wp.x<-EARTH_R*0.35){phase=2;txt='🌙 黑夜 — 中国背着太阳，天黑了！';bg='rgba(74,144,226,.25)';}
+  else if(wp.z>0){phase=1;txt='🌆 黄昏 — 太阳要落山了～';bg='rgba(230,126,34,.25)';}
+  else {phase=3;txt='🌅 清晨 — 太阳要升起来啦！';bg='rgba(255,200,80,.22)';}
+  if(phase!==lastPhase){
+    lastPhase=phase;sInd.textContent=txt;sInd.style.background=bg;
+  }
+}
+
+/* ===== 动画主循环 ===== */
+function animate(){
+  requestAnimationFrame(animate);
+  /* 聚焦平滑过渡 */
+  if(focusTarget&&focusLerp<1){
+    focusLerp=Math.min(1,focusLerp+0.04);
+    camTarget.lerp(focusTarget,0.12);camUpdate();
+    if(focusLerp>=1)focusTarget=null;
+  }
+  if(playing){rot+=baseSpd*speed;}
+  earth.rotation.y=rot;                  // 地球自转
+  /* 太阳光晕呼吸效果 */
+  var t=Date.now()*0.001,ps=1+Math.sin(t*2)*0.05;
+  glow1.scale.setScalar(ps);glow2.scale.setScalar(ps*0.96+0.04);
+  chinaGlow.scale.setScalar(1+Math.sin(t*4)*0.25);
+  /* 光束流动动画 */
+  beams.forEach(function(b,i){b.position.x=SUN_X-3-((t*2+i*0.5)%4);});
+  updateClock();
+  renderer.render(scene,camera);
+}
+
+/* ===== 控制按钮 ===== */
+document.getElementById('btn-play').addEventListener('click',function(){playing=!playing;this.textContent=playing?'⏸':'▶';});
+/** 设置自转速度并切换按钮高亮 */
+function setSpd(s,id){
+  speed=s;
+  ['btn-slow','btn-normal','btn-fast'].forEach(function(b){document.getElementById(b).classList.remove('active');});
+  document.getElementById(id).classList.add('active');
+}
+document.getElementById('btn-slow').addEventListener('click',function(){setSpd(0.4,'btn-slow');});
+document.getElementById('btn-normal').addEventListener('click',function(){setSpd(1,'btn-normal');});
+document.getElementById('btn-fast').addEventListener('click',function(){setSpd(2.6,'btn-fast');});
+document.getElementById('btn-voice').addEventListener('click',function(){
+  voiceOn=!voiceOn;this.classList.toggle('active',voiceOn);this.textContent=voiceOn?'🔊':'🔇';
+  if(!voiceOn&&'speechSynthesis' in window)speechSynthesis.cancel();
+});
+document.getElementById('btn-helper').addEventListener('click',function(){
+  var on=!terminator.visible;helpers.forEach(function(h){h.visible=on;});
+  this.classList.toggle('active',on);
+});
+document.getElementById('btn-view').addEventListener('click',function(){
+  focusTarget=new THREE.Vector3(0,0,0);focusLerp=0;camH=0.5;camV=0.35;camD=22;
+});
+document.getElementById('btn-restart').addEventListener('click',function(){
+  rot=0;playing=true;document.getElementById('btn-play').textContent='⏸';
+  document.getElementById('summary').style.display='none';
+});
+
+/* ===== 知识小结抽屉 ===== */
+var summaryCard=document.getElementById('summary-card');
+document.getElementById('btn-summary').addEventListener('click',function(){
+  summaryCard.style.display='block';setTimeout(function(){summaryCard.classList.add('show');},10);
+});
+document.getElementById('summary-close').addEventListener('click',function(){
+  summaryCard.classList.remove('show');setTimeout(function(){summaryCard.style.display='none';},350);
+});
+
+/* ===== 小测验 ===== */
+var QUIZ=[
+  {q:'1. 地球自己转一圈，是多长时间？',opts:['一年','一天','一个月'],answer:1},
+  {q:'2. 为什么会有白天和黑夜？',opts:['太阳只照亮地球一半，地球又在转','太阳晚上会熄灭','是月亮挡住了太阳'],answer:0},
+  {q:'3. 中国是白天的时候，地球另一边是？',opts:['也是白天','黑夜','没有太阳了'],answer:1}
+];
+var quizCard=document.getElementById('quiz-card');
+var quizBody=document.getElementById('quiz-body');
+var quizScoreEl=document.getElementById('quiz-score');
+var quizDone=[];                          // 记录每题是否已答对，避免重复计分
+/** 渲染小测验题目与选项 */
+function renderQuiz(){
+  quizDone=QUIZ.map(function(){return false;});
+  quizScoreEl.textContent='';
+  quizBody.innerHTML=QUIZ.map(function(item,qi){
+    var opts=item.opts.map(function(o,oi){
+      return '<button class="q-opt" data-q="'+qi+'" data-o="'+oi+'">'+o+'</button>';
+    }).join('');
+    return '<div class="q-block"><div class="q">'+item.q+'</div>'+opts+'</div>';
+  }).join('');
+  /* 事件委托：点击选项判断对错 */
+  quizBody.querySelectorAll('.q-opt').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var qi=+this.dataset.q,oi=+this.dataset.o,item=QUIZ[qi];
+      var sibs=quizBody.querySelectorAll('.q-opt[data-q="'+qi+'"]');
+      sibs.forEach(function(b){b.disabled=true;});
+      if(oi===item.answer){
+        this.classList.add('right');quizDone[qi]=true;speak('答对啦，真棒！');
+      }else{
+        this.classList.add('wrong');sibs[item.answer].classList.add('right');speak('再想想哦');
+      }
+      updateScore();
+    });
+  });
+}
+/** 统计答对数量并显示星星奖励 */
+function updateScore(){
+  var right=quizDone.filter(Boolean).length;
+  var answered=quizBody.querySelectorAll('.q-opt:disabled').length>0;
+  if(answered){
+    quizScoreEl.textContent='⭐'.repeat(right)+'  答对 '+right+' / '+QUIZ.length+' 题';
+  }
+}
+document.getElementById('btn-quiz').addEventListener('click',function(){
+  renderQuiz();
+  quizCard.style.display='block';setTimeout(function(){quizCard.classList.add('show');},10);
+});
+document.getElementById('quiz-close').addEventListener('click',function(){
+  quizCard.classList.remove('show');setTimeout(function(){quizCard.style.display='none';},350);
+});
+
+/* ===== 介绍页 / 一年口诀提示 ===== */
+document.getElementById('intro-start').addEventListener('click',function(){
+  document.getElementById('intro').style.display='none';
+  document.getElementById('summary').style.display='block';
+  document.getElementById('summary').style.animation='fadeInUp .8s ease';
+  speak('地球自己转一圈，白天黑夜换着玩');
+});
+
+/* ===== 窗口缩放自适应 ===== */
+addEventListener('resize',function(){
+  camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);
+});
+
+/* ===== 启动 ===== */
+animate();
+
+})();
+</script>
+</body>
+</html>
