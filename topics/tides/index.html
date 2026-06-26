@@ -1,0 +1,475 @@
+<!DOCTYPE html>
+<!--
+  文件名：topics/tides/index.html
+  描述：儿童科普乐园 · 「潮汐」3D 互动讲解页。讲解月亮引力把海水拉起，朝月/背月各鼓一个潮汐隆起，
+        地球自转使海边一天经历约两次高潮两次低潮。
+  依赖：共享引擎 ../../engine/three.min.js（Three.js r149）、共享地球 ../../engine/earth.js
+  面向：6-9 岁小学低年级
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>海水的涨落 · 潮汐</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+  background:linear-gradient(180deg,#04111f 0%,#0b2a3a 50%,#10243f 100%);
+  user-select:none;-webkit-user-select:none;
+}
+#canvas-container{position:fixed;top:0;left:0;width:100%;height:100%;z-index:1;cursor:grab}
+#canvas-container:active{cursor:grabbing}
+
+#btn-home{position:fixed;top:18px;left:18px;z-index:40;background:rgba(255,255,255,.15);
+  backdrop-filter:blur(8px);border-radius:14px;padding:8px 14px;color:#FFD700;font-size:15px;
+  text-decoration:none;font-weight:bold;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+
+#title{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:10;text-align:center;pointer-events:none}
+#title .py{font-size:15px;color:#aaccdd;letter-spacing:3px;margin-bottom:2px}
+#title h1{font-size:34px;color:#FFD700;text-shadow:0 0 20px rgba(255,215,0,.5),2px 2px 4px rgba(0,0,0,.8);letter-spacing:5px}
+
+#tide-counter{position:fixed;top:84px;left:50%;transform:translateX(-50%);z-index:10;
+  background:rgba(255,255,255,.12);backdrop-filter:blur(8px);border-radius:20px;padding:6px 20px;
+  color:#FFD700;font-size:17px;pointer-events:none;font-weight:bold}
+#tide-counter .city{color:#fff}
+
+#scene-indicator{position:fixed;top:124px;left:50%;transform:translateX(-50%);z-index:10;
+  background:rgba(255,255,255,.1);backdrop-filter:blur(8px);border-radius:20px;padding:6px 22px;
+  color:#fff;font-size:16px;pointer-events:none;max-width:90%;text-align:center;transition:background .6s}
+
+#bubble{position:fixed;z-index:30;background:#fff;border-radius:20px;padding:16px 44px 16px 24px;max-width:340px;
+  box-shadow:0 8px 32px rgba(0,0,0,.4);display:none;font-size:20px;line-height:1.6;color:#333}
+#bubble .py{font-size:13px;color:#999;display:block;margin-bottom:4px;letter-spacing:2px}
+#bubble b{color:#1f8fd6}
+#bubble .close{position:absolute;top:8px;right:10px;width:26px;height:26px;border:none;border-radius:50%;
+  background:#eee;color:#666;font-size:16px;line-height:26px;text-align:center;cursor:pointer;padding:0}
+#bubble .close:hover{background:#e74c3c;color:#fff}
+#bubble:after{content:'';position:absolute;bottom:-10px;left:28px;border:10px solid transparent;border-top-color:#fff;border-bottom:0}
+
+#summary{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);z-index:10;
+  background:rgba(0,0,0,.4);backdrop-filter:blur(8px);border-radius:16px;padding:10px 24px;
+  color:#FFD700;font-size:16px;font-weight:bold;text-align:center;pointer-events:none;display:none;max-width:88%}
+
+#controls{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:20;
+  display:flex;gap:8px;background:rgba(0,0,0,.35);backdrop-filter:blur(8px);border-radius:20px;padding:8px 12px;flex-wrap:wrap;justify-content:center}
+.ctrl-btn{width:44px;height:44px;border:none;border-radius:12px;background:rgba(255,255,255,.12);
+  font-size:19px;cursor:pointer;color:#fff;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.ctrl-btn:hover{background:rgba(255,255,255,.25)}
+.ctrl-btn.active{background:#FFD700;color:#222}
+.ctrl-sep{width:1px;background:rgba(255,255,255,.2);margin:4px 2px}
+
+#hint{position:fixed;bottom:74px;left:50%;transform:translateX(-50%);z-index:10;
+  color:rgba(255,255,255,.6);font-size:13px;pointer-events:none;text-align:center;white-space:nowrap}
+
+.drawer{position:fixed;top:0;right:0;width:340px;max-width:88vw;height:100%;z-index:50;
+  background:linear-gradient(160deg,#10243f,#0b2a3a);box-shadow:-8px 0 32px rgba(0,0,0,.5);
+  padding:60px 28px 28px;color:#fff;overflow-y:auto;transform:translateX(110%);transition:transform .35s ease;display:none}
+.drawer.show{transform:translateX(0)}
+.drawer h2{color:#FFD700;font-size:26px;letter-spacing:3px}
+.drawer .py{font-size:13px;color:#aaccdd;letter-spacing:2px;display:block;margin:4px 0 18px}
+.drawer .close{position:absolute;top:16px;right:18px;width:34px;height:34px;border:none;border-radius:50%;
+  background:rgba(255,255,255,.15);color:#fff;font-size:20px;cursor:pointer}
+.drawer .close:hover{background:#e74c3c}
+#summary-card ul{list-style:none;margin-top:6px}
+#summary-card li{position:relative;padding:9px 0 9px 26px;font-size:17px;line-height:1.5;border-bottom:1px dashed rgba(255,255,255,.12)}
+#summary-card li:before{content:'🌊';position:absolute;left:0;font-size:14px}
+#summary-card b{color:#FFD700}
+
+.q-block{margin-bottom:22px}
+.q-block .q{font-size:18px;font-weight:bold;margin-bottom:10px;line-height:1.4}
+.q-opt{display:block;width:100%;text-align:left;margin:7px 0;padding:11px 14px;border:none;border-radius:12px;
+  background:rgba(255,255,255,.1);color:#fff;font-size:16px;cursor:pointer;transition:all .2s}
+.q-opt:hover{background:rgba(255,255,255,.2)}
+.q-opt.right{background:#27ae60;color:#fff}
+.q-opt.wrong{background:#e74c3c;color:#fff}
+#quiz-score{font-size:20px;color:#FFD700;font-weight:bold;text-align:center;margin-top:10px;min-height:28px}
+
+#intro{position:fixed;inset:0;z-index:100;background:rgba(4,17,31,.93);display:flex;align-items:center;justify-content:center}
+.intro-box{background:linear-gradient(160deg,#0b3a52,#10243f);border-radius:28px;padding:34px 30px;max-width:380px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.intro-box h2{color:#FFD700;font-size:30px;margin-bottom:6px}
+.intro-box .sub{color:#fff;font-size:17px;opacity:.9;margin-bottom:18px}
+.intro-box .tips{text-align:left;color:#ddd;font-size:15px;line-height:2;background:rgba(0,0,0,.25);border-radius:16px;padding:14px 18px}
+#intro-start{margin-top:22px;background:#FFD700;color:#222;border:none;border-radius:18px;padding:13px 40px;font-size:20px;font-weight:bold;cursor:pointer}
+#intro-start:hover{background:#ffe44d}
+
+@keyframes fadeInUp{from{opacity:0;transform:translate(-50%,20px)}to{opacity:1;transform:translate(-50%,0)}}
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<a href="../../index.html" id="btn-home" title="返回乐园">🏠 乐园</a>
+
+<div id="title">
+  <div class="py">cháo xī</div>
+  <h1>海水的涨落</h1>
+</div>
+
+<div id="tide-counter">🏖️ <span class="city">海边</span>：<span id="tide-state">高潮</span></div>
+<div id="scene-indicator">月亮拉着海水，朝月亮和背月亮两边都鼓起来～</div>
+
+<div id="bubble"></div>
+
+<div id="summary">月亮拉着海水跑，一天涨落各两遭</div>
+
+<div id="controls">
+  <button class="ctrl-btn" id="btn-play" title="播放/暂停">⏸</button>
+  <button class="ctrl-btn" id="btn-slow" title="慢速">🐢</button>
+  <button class="ctrl-btn active" id="btn-normal" title="正常">🚶</button>
+  <button class="ctrl-btn" id="btn-fast" title="快速">🐇</button>
+  <div class="ctrl-sep"></div>
+  <button class="ctrl-btn active" id="btn-voice" title="语音朗读开关">🔊</button>
+  <button class="ctrl-btn active" id="btn-helper" title="显示/隐藏辅助线">💡</button>
+  <button class="ctrl-btn" id="btn-summary" title="知识点小结">📖</button>
+  <button class="ctrl-btn" id="btn-quiz" title="小测验">📝</button>
+  <button class="ctrl-btn" id="btn-view" title="重置视角">🎯</button>
+  <button class="ctrl-btn" id="btn-restart" title="重新开始">🔄</button>
+</div>
+
+<div id="hint">👆 拖动转视角 · 滚轮缩放 · 双击聚焦 · 点地球/月亮/海水有解说</div>
+
+<div class="drawer" id="summary-card">
+  <button class="close" id="summary-close" title="关闭">×</button>
+  <h2>潮汐知识小结</h2>
+  <span class="py">cháo xī zhī shi xiǎo jié</span>
+  <ul>
+    <li><b>月亮</b>有<b>引力</b>，会把地球上的海水<b>往自己这边拉</b>🌙</li>
+    <li>朝着月亮的一边海水<b>鼓起来</b>（高潮）🌊</li>
+    <li>背着月亮的另一边<b>也会鼓起来</b>（也是高潮）</li>
+    <li>所以地球上<b>同时有两个</b>水鼓包</li>
+    <li>地球<b>自转</b>，海边转进鼓包是<b>涨潮</b>，转出是<b>落潮</b></li>
+    <li>一天大约有<b>两次高潮、两次低潮</b></li>
+    <li>口诀：月亮拉着海水跑，一天涨落各两遭</li>
+  </ul>
+</div>
+
+<div class="drawer" id="quiz-card">
+  <button class="close" id="quiz-close" title="关闭">×</button>
+  <h2>动脑小测验</h2>
+  <span class="py">dòng nǎo xiǎo cè yàn</span>
+  <div id="quiz-body"></div>
+  <div id="quiz-score"></div>
+</div>
+
+<div id="intro">
+  <div class="intro-box">
+    <h2>小朋友，快来！</h2>
+    <div class="sub">看看海水为什么会涨潮和落潮～</div>
+    <div class="tips">
+      <span>🌙</span> 月亮用<b>引力</b>把海水往自己这边拉<br>
+      <span>🌊</span> 朝月亮、背月亮两边海水都鼓起来<br>
+      <span>🔴</span> 红点是海边的<b>你</b>，看它涨潮又落潮<br>
+      <span>🌍</span> 地球自转，一天经过两次高潮<br>
+      <span>🖱️</span> 拖动转视角 · 滚轮缩放<br>
+      <span>🔊</span> 点喇叭可以听解说哦
+    </div>
+    <button id="intro-start">开始观看 🚀</button>
+  </div>
+</div>
+
+<script src="../../engine/three.min.js"></script>
+<script src="../../assets/textures/earth.js"></script>
+<script src="../../engine/earth.js"></script>
+<script>
+(function(){
+'use strict';
+
+/* ===== 基础三件套 ===== */
+var container=document.getElementById('canvas-container');
+var scene=new THREE.Scene();
+scene.background=new THREE.Color(0x04111f);
+var camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.1,500);
+var renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+container.appendChild(renderer.domElement);
+
+/* ===== 灯光 ===== */
+/* 潮汐讲的是引力不是光照，这里用较亮的环境光让地球四周都看得清，不强调昼夜 */
+scene.add(new THREE.AmbientLight(0xffffff,0.55));
+var keyLight=new THREE.DirectionalLight(0xffffff,0.7);
+keyLight.position.set(3,5,4);
+scene.add(keyLight);
+
+/* ===== 星空 ===== */
+(function(){
+  var g=new THREE.BufferGeometry(),p=[];
+  for(var i=0;i<1100;i++){
+    var r=120+Math.random()*200,t=Math.random()*Math.PI*2,ph=Math.acos(Math.random()*2-1);
+    p.push(r*Math.sin(ph)*Math.cos(t),r*Math.sin(ph)*Math.sin(t),r*Math.cos(ph));
+  }
+  g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:0.7,sizeAttenuation:true})));
+})();
+
+/* ===== 地球（复用共享地球工厂，自转主体）===== */
+var EARTH_R=2.6;
+var earthObj=KP.createEarth(THREE,{radius:EARTH_R,atmosphere:false});
+var earth=earthObj.earth;
+scene.add(earthObj.group);
+
+/* ===== 海水潮汐隆起（沿"地月连线"拉长的半透明椭球，自然在朝月/背月两端各鼓一包）===== */
+var tideGroup=new THREE.Group();scene.add(tideGroup);
+var waterBulge=new THREE.Mesh(
+  new THREE.SphereGeometry(EARTH_R+0.06,48,32),
+  new THREE.MeshPhongMaterial({color:0x2aa8e0,transparent:true,opacity:0.42,shininess:40})
+);
+waterBulge.scale.set(1.22,1,1);          // 沿本地 X 轴拉长 → 两端各形成一个潮汐隆起
+waterBulge.userData={type:'water'};
+tideGroup.add(waterBulge);
+
+/* ===== 海边的"你"（红点，贴在赤道上随地球自转）===== */
+var CITY_LON=0;                          // 初始经度
+var cityMarker=new THREE.Mesh(new THREE.SphereGeometry(0.16,16,16),new THREE.MeshBasicMaterial({color:0xff3333}));
+cityMarker.userData={type:'city'};
+earth.add(cityMarker);
+var cityGlow=new THREE.Mesh(new THREE.SphereGeometry(0.26,16,16),new THREE.MeshBasicMaterial({color:0xff5555,transparent:true,opacity:0.4}));
+cityMarker.add(cityGlow);
+cityMarker.position.set((EARTH_R+0.18)*Math.cos(CITY_LON),0,(EARTH_R+0.18)*Math.sin(CITY_LON));
+
+/* ===== 月球（绕地球公转）===== */
+var MOON_R=0.58, ORBIT_R=8;
+var moon=new THREE.Mesh(
+  new THREE.SphereGeometry(MOON_R,32,32),
+  new THREE.MeshPhongMaterial({color:0xcfcfcf,shininess:3})
+);
+moon.userData={type:'moon'};
+scene.add(moon);
+var moonGlow=new THREE.Mesh(new THREE.SphereGeometry(MOON_R+0.18,32,32),new THREE.MeshBasicMaterial({color:0xddddff,transparent:true,opacity:0.18}));
+moon.add(moonGlow);
+
+/* 月球轨道线 */
+var orbitLine;
+(function(){
+  var pts=[];
+  for(var i=0;i<=64;i++){var a=i/64*Math.PI*2;pts.push(new THREE.Vector3(ORBIT_R*Math.cos(a),0,ORBIT_R*Math.sin(a)));}
+  var g=new THREE.BufferGeometry().setFromPoints(pts);
+  orbitLine=new THREE.LineLoop(g,new THREE.LineBasicMaterial({color:0x6688aa,transparent:true,opacity:0.35}));
+  scene.add(orbitLine);
+})();
+
+/* ===== 引力示意虚线（地球 ←→ 月亮，表示月亮在"拉"海水）===== */
+var pullGeo=new THREE.BufferGeometry();
+pullGeo.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,0,0,0],3));
+var pullLine=new THREE.Line(pullGeo,new THREE.LineDashedMaterial({color:0xffcc66,transparent:true,opacity:0.6,dashSize:0.6,gapSize:0.4}));
+scene.add(pullLine);
+
+/* ===== 辅助元素统一管理 ===== */
+var helpers=[orbitLine,pullLine];
+
+/* ===== 运行状态 ===== */
+var moonAng=0, earthRot=0, playing=true, speed=1;
+var moonSpd=0.003, earthSpin=0.03;       // 地球自转明显快于月球公转，海边一天经历多次涨落
+
+/* ===== 相机控制 ===== */
+var camH=0.6,camV=0.8,camD=24;
+var camTarget=new THREE.Vector3(0,0,0);
+var focusTarget=null,focusLerp=0;
+function camUpdate(){
+  camera.position.set(
+    camTarget.x+camD*Math.cos(camV)*Math.sin(camH),
+    camTarget.y+camD*Math.sin(camV),
+    camTarget.z+camD*Math.cos(camV)*Math.cos(camH)
+  );
+  camera.lookAt(camTarget.x,camTarget.y,camTarget.z);
+}
+camUpdate();
+
+var drag=false,moved=false,dsx=0,dsy=0,lx=0,ly=0,panMode=false,panStart=null;
+function down(x,y,isPan){drag=true;moved=false;dsx=lx=x;dsy=ly=y;panMode=isPan;}
+function move(x,y){
+  if(!drag)return;
+  if(Math.abs(x-dsx)>5||Math.abs(y-dsy)>5)moved=true;
+  if(panMode){var ps=camD*0.0015;camTarget.x-=(x-lx)*ps*Math.cos(camH);camTarget.z+=(x-lx)*ps*Math.sin(camH);camTarget.y+=(y-ly)*ps;}
+  else{camH-=(x-lx)*0.006;camV=Math.max(0.05,Math.min(1.4,camV+(y-ly)*0.006));}
+  lx=x;ly=y;camUpdate();
+}
+function up(x,y){if(drag&&!moved&&!panMode)doClick(x,y);drag=false;panMode=false;}
+
+var cv=renderer.domElement;
+cv.addEventListener('mousedown',function(e){down(e.clientX,e.clientY,e.button===2||e.shiftKey);if(e.button===2)e.preventDefault();});
+addEventListener('mousemove',function(e){move(e.clientX,e.clientY);});
+addEventListener('mouseup',function(e){up(e.clientX,e.clientY);});
+cv.addEventListener('contextmenu',function(e){e.preventDefault();});
+cv.addEventListener('touchstart',function(e){if(e.touches.length===1){e.preventDefault();down(e.touches[0].clientX,e.touches[0].clientY,false);}else if(e.touches.length===2){e.preventDefault();panStart={x:(e.touches[0].clientX+e.touches[1].clientX)/2,y:(e.touches[0].clientY+e.touches[1].clientY)/2};}});
+cv.addEventListener('touchmove',function(e){
+  if(e.touches.length===1){e.preventDefault();move(e.touches[0].clientX,e.touches[0].clientY);}
+  else if(e.touches.length===2&&panStart){e.preventDefault();var cx=(e.touches[0].clientX+e.touches[1].clientX)/2,cy=(e.touches[0].clientY+e.touches[1].clientY)/2;var ps=camD*0.0015;camTarget.x-=(cx-panStart.x)*ps*Math.cos(camH);camTarget.z+=(cx-panStart.x)*ps*Math.sin(camH);camTarget.y+=(cy-panStart.y)*ps;panStart={x:cx,y:cy};camUpdate();}
+});
+cv.addEventListener('touchend',function(e){if(e.changedTouches.length>0)up(e.changedTouches[0].clientX,e.changedTouches[0].clientY);panStart=null;});
+cv.addEventListener('wheel',function(e){e.preventDefault();camD=Math.max(10,Math.min(80,camD+e.deltaY*0.02));camUpdate();},{passive:false});
+cv.addEventListener('dblclick',function(e){
+  ndc.x=e.clientX/innerWidth*2-1;ndc.y=-(e.clientY/innerHeight)*2+1;
+  ray.setFromCamera(ndc,camera);
+  var hits=ray.intersectObjects([earth,moon,waterBulge]);
+  if(hits.length>0){focusTarget=hits[0].object.getWorldPosition(new THREE.Vector3()).clone();focusLerp=0;}
+});
+
+/* ===== 语音朗读 ===== */
+var voiceOn=true;
+function speak(html){
+  if(!voiceOn||!('speechSynthesis' in window))return;
+  var text=html.replace(/<[^>]+>/g,'').replace(/\s+/g,'');
+  try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';u.rate=0.95;u.pitch=1.1;speechSynthesis.speak(u);}catch(e){}
+}
+
+/* ===== 点击解说 ===== */
+var ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+var bubble=document.getElementById('bubble');
+function showBubble(x,y,py,html){
+  bubble.innerHTML='<button class="close" id="bubble-close">×</button><span class="py">'+py+'</span>'+html;
+  bubble.style.display='block';
+  var bw=bubble.offsetWidth||340,bh=bubble.offsetHeight||80;
+  bubble.style.left=Math.max(10,Math.min(x+20,innerWidth-bw-10))+'px';
+  bubble.style.top=Math.max(130,Math.min(y-bh-20,innerHeight-bh-110))+'px';
+  var btn=document.getElementById('bubble-close');
+  if(btn)btn.addEventListener('click',function(){bubble.style.display='none';speechSynthesis&&speechSynthesis.cancel();});
+  speak(py+'。'+html);
+}
+function doClick(cx,cy){
+  ndc.x=cx/innerWidth*2-1;ndc.y=-(cy/innerHeight)*2+1;
+  ray.setFromCamera(ndc,camera);
+  var hits=ray.intersectObjects([earth,moon,waterBulge]);
+  if(hits.length===0){bubble.style.display='none';return;}
+  var u=hits[0].object.userData;
+  var sp=hits[0].object.getWorldPosition(new THREE.Vector3()).project(camera);
+  var sx=(sp.x+1)/2*innerWidth, sy=(-sp.y+1)/2*innerHeight;
+  if(u.type==='moon') showBubble(sx,sy,'yuè liang','月亮🌙 它的<b>引力</b>会把海水<b>往自己这边拉</b>，潮汐就是它造成的！');
+  else if(u.type==='earth') showBubble(cx,cy,'dì qiú','地球🌍 在<b>自转</b>，红点是海边的你。转进鼓包是<b>涨潮</b>，转出是<b>落潮</b>～');
+  else if(u.type==='water') showBubble(sx,sy,'hǎi shuǐ','蓝色是<b>海水</b>🌊 朝月亮和<b>背月亮</b>两边都<b>鼓起来</b>，所以地球上同时有<b>两个高潮</b>！');
+}
+
+/* ===== 潮汐状态显示 ===== */
+var tideStateEl=document.getElementById('tide-state');
+var sInd=document.getElementById('scene-indicator');
+var lastTide=-1;
+/**
+ * 根据海边红点相对潮汐隆起轴（地月连线）的角度，判断当前潮汐状态并更新界面
+ * 原理：红点与隆起轴对齐时是高潮，垂直时是低潮；一圈自转经过两次高潮两次低潮
+ */
+function updateTide(){
+  var wp=cityMarker.getWorldPosition(new THREE.Vector3());
+  var cityAng=Math.atan2(wp.z,wp.x);
+  /* 潮汐高度 ∝ cos(2×(红点角 - 月亮角))：对齐(0或π)最高、垂直最低 */
+  var level=Math.cos(2*(cityAng-moonAng));
+  var tide, txt, bg;
+  if(level>0.5){tide=0;txt='🌊 高潮 — 海边水位最高，海水涨上来啦！';bg='rgba(42,168,224,.3)';}
+  else if(level<-0.5){tide=2;txt='🏖️ 低潮 — 海边水位最低，海水退下去了～';bg='rgba(120,90,40,.28)';}
+  else if(Math.sin(2*(cityAng-moonAng))>0){tide=1;txt='↗️ 涨潮中 — 海水正慢慢涨上来～';bg='rgba(80,140,180,.25)';}
+  else {tide=3;txt='↘️ 落潮中 — 海水正慢慢退下去～';bg='rgba(90,110,120,.25)';}
+  tideStateEl.textContent=['高潮','涨潮中','低潮','落潮中'][tide];
+  if(tide!==lastTide){lastTide=tide;sInd.textContent=txt;sInd.style.background=bg;}
+}
+
+/* ===== 动画主循环 ===== */
+function animate(){
+  requestAnimationFrame(animate);
+  if(focusTarget&&focusLerp<1){
+    focusLerp=Math.min(1,focusLerp+0.04);camTarget.lerp(focusTarget,0.12);camUpdate();
+    if(focusLerp>=1)focusTarget=null;
+  }
+  if(playing){moonAng+=moonSpd*speed;earthRot+=earthSpin*speed;}
+  if(moonAng>Math.PI*2)moonAng-=Math.PI*2;
+  /* 月球位置 */
+  var mx=ORBIT_R*Math.cos(moonAng),mz=ORBIT_R*Math.sin(moonAng);
+  moon.position.set(mx,0,mz);
+  /* 地球自转 */
+  earth.rotation.y=earthRot;
+  /* 潮汐隆起：本地 X 轴指向月亮（绕 Y 转 -moonAng），两端自然朝月/背月 */
+  tideGroup.rotation.y=-moonAng;
+  /* 轻微脉动让水鼓包更生动 */
+  var t=Date.now()*0.001;
+  waterBulge.scale.x=1.22+Math.sin(t*1.5)*0.015;
+  moonGlow.scale.setScalar(1+Math.sin(t*3)*0.12);
+  cityGlow.scale.setScalar(1+Math.sin(t*4)*0.25);
+  /* 引力虚线：地球中心 → 月亮 */
+  var pa=pullGeo.attributes.position.array;
+  pa[0]=0;pa[1]=0;pa[2]=0;pa[3]=mx;pa[4]=0;pa[5]=mz;
+  pullGeo.attributes.position.needsUpdate=true;pullLine.computeLineDistances();
+  updateTide();
+  renderer.render(scene,camera);
+}
+
+/* ===== 控制按钮 ===== */
+document.getElementById('btn-play').addEventListener('click',function(){playing=!playing;this.textContent=playing?'⏸':'▶';});
+function setSpd(s,id){speed=s;['btn-slow','btn-normal','btn-fast'].forEach(function(b){document.getElementById(b).classList.remove('active');});document.getElementById(id).classList.add('active');}
+document.getElementById('btn-slow').addEventListener('click',function(){setSpd(0.4,'btn-slow');});
+document.getElementById('btn-normal').addEventListener('click',function(){setSpd(1,'btn-normal');});
+document.getElementById('btn-fast').addEventListener('click',function(){setSpd(2.6,'btn-fast');});
+document.getElementById('btn-voice').addEventListener('click',function(){
+  voiceOn=!voiceOn;this.classList.toggle('active',voiceOn);this.textContent=voiceOn?'🔊':'🔇';
+  if(!voiceOn&&'speechSynthesis' in window)speechSynthesis.cancel();
+});
+document.getElementById('btn-helper').addEventListener('click',function(){
+  var on=!orbitLine.visible;helpers.forEach(function(h){h.visible=on;});this.classList.toggle('active',on);
+});
+document.getElementById('btn-view').addEventListener('click',function(){
+  focusTarget=new THREE.Vector3(0,0,0);focusLerp=0;camH=0.6;camV=0.8;camD=24;
+});
+document.getElementById('btn-restart').addEventListener('click',function(){
+  moonAng=0;earthRot=0;playing=true;document.getElementById('btn-play').textContent='⏸';
+  document.getElementById('summary').style.display='none';lastTide=-1;
+});
+
+/* ===== 知识小结 ===== */
+var summaryCard=document.getElementById('summary-card');
+document.getElementById('btn-summary').addEventListener('click',function(){summaryCard.style.display='block';setTimeout(function(){summaryCard.classList.add('show');},10);});
+document.getElementById('summary-close').addEventListener('click',function(){summaryCard.classList.remove('show');setTimeout(function(){summaryCard.style.display='none';},350);});
+
+/* ===== 小测验 ===== */
+var QUIZ=[
+  {q:'1. 海水涨潮主要是谁"拉"起来的？',opts:['太阳','月亮','风'],answer:1},
+  {q:'2. 海边一天大约有几次高潮？',opts:['一次','两次','十次'],answer:1},
+  {q:'3. 朝着月亮和背着月亮的海面会怎样？',opts:['都鼓起来（高潮）','都凹下去','一点都不变'],answer:0}
+];
+var quizCard=document.getElementById('quiz-card');
+var quizBody=document.getElementById('quiz-body');
+var quizScoreEl=document.getElementById('quiz-score');
+var quizDone=[];
+function renderQuiz(){
+  quizDone=QUIZ.map(function(){return false;});
+  quizScoreEl.textContent='';
+  quizBody.innerHTML=QUIZ.map(function(item,qi){
+    var opts=item.opts.map(function(o,oi){return '<button class="q-opt" data-q="'+qi+'" data-o="'+oi+'">'+o+'</button>';}).join('');
+    return '<div class="q-block"><div class="q">'+item.q+'</div>'+opts+'</div>';
+  }).join('');
+  quizBody.querySelectorAll('.q-opt').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var qi=+this.dataset.q,oi=+this.dataset.o,item=QUIZ[qi];
+      var sibs=quizBody.querySelectorAll('.q-opt[data-q="'+qi+'"]');
+      sibs.forEach(function(b){b.disabled=true;});
+      if(oi===item.answer){this.classList.add('right');quizDone[qi]=true;speak('答对啦，真棒！');}
+      else{this.classList.add('wrong');sibs[item.answer].classList.add('right');speak('再想想哦');}
+      updateScore();
+    });
+  });
+}
+function updateScore(){
+  var right=quizDone.filter(Boolean).length;
+  if(quizBody.querySelectorAll('.q-opt:disabled').length>0){
+    quizScoreEl.textContent='⭐'.repeat(right)+'  答对 '+right+' / '+QUIZ.length+' 题';
+  }
+}
+document.getElementById('btn-quiz').addEventListener('click',function(){renderQuiz();quizCard.style.display='block';setTimeout(function(){quizCard.classList.add('show');},10);});
+document.getElementById('quiz-close').addEventListener('click',function(){quizCard.classList.remove('show');setTimeout(function(){quizCard.style.display='none';},350);});
+
+/* ===== 介绍页 ===== */
+document.getElementById('intro-start').addEventListener('click',function(){
+  document.getElementById('intro').style.display='none';
+  var sm=document.getElementById('summary');sm.style.display='block';sm.style.animation='fadeInUp .8s ease';
+  speak('月亮拉着海水跑，一天涨落各两遭');
+});
+
+/* ===== 窗口缩放 ===== */
+addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+/* ===== 启动 ===== */
+animate();
+
+})();
+</script>
+</body>
+</html>
