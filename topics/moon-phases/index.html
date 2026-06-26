@@ -184,6 +184,8 @@ body{
 </div>
 
 <script src="../../engine/three.min.js"></script>
+<script src="../../assets/textures/earth.js"></script>
+<script src="../../engine/earth.js"></script>
 <script>
 (function(){
 'use strict';
@@ -226,23 +228,6 @@ sun.add(new THREE.Mesh(new THREE.SphereGeometry(4,32,32),new THREE.MeshBasicMate
 sun.add(new THREE.Mesh(new THREE.SphereGeometry(5,32,32),new THREE.MeshBasicMaterial({color:0xFF8C00,transparent:true,opacity:0.1})));
 
 /**
- * 程序化生成卡通地球纹理（蓝海 + 绿陆）
- * @return {THREE.CanvasTexture}
- */
-function makeEarthTexture(){
-  var c=document.createElement('canvas');c.width=512;c.height=256;
-  var x=c.getContext('2d');
-  var g=x.createLinearGradient(0,0,0,256);
-  g.addColorStop(0,'#1a6aa8');g.addColorStop(0.5,'#2e8fd0');g.addColorStop(1,'#1a6aa8');
-  x.fillStyle=g;x.fillRect(0,0,512,256);
-  x.fillStyle='#4caf50';
-  [[120,120,70,45],[250,90,55,32],[280,160,42,55],[390,130,72,46]].forEach(function(L){
-    x.beginPath();x.ellipse(L[0],L[1],L[2],L[3],0,0,Math.PI*2);x.fill();
-  });
-  var t=new THREE.CanvasTexture(c);t.needsUpdate=true;return t;
-}
-
-/**
  * 程序化生成月球纹理（灰色表面 + 陨石坑 + 月海）
  * @return {THREE.CanvasTexture}
  */
@@ -264,13 +249,13 @@ function makeMoonTexture(){
   var t=new THREE.CanvasTexture(c);t.needsUpdate=true;return t;
 }
 
-/* ===== 地球（居中）===== */
+/* ===== 地球（居中，复用共享地球工厂 · 真实 NASA 纹理）===== */
 var EARTH_R=1.7;
-var earth=new THREE.Mesh(new THREE.SphereGeometry(EARTH_R,48,48),new THREE.MeshPhongMaterial({map:makeEarthTexture(),shininess:6,specular:0x222222}));
-earth.userData={type:'earth'};
-scene.add(earth);
-scene.add(new THREE.Mesh(new THREE.SphereGeometry(EARTH_R+0.08,48,48),new THREE.MeshBasicMaterial({color:0x4488ff,transparent:true,opacity:0.12,side:THREE.BackSide})));
-/* 观察者小红点（"你"站在地球上）*/
+var earthObj=KP.createEarth(THREE,{radius:EARTH_R,atmosphere:true});
+var earth=earthObj.earth;
+scene.add(earthObj.group);
+var earthSpin=0.055;               // 地球自转速度：约每个月相周期自转十余圈，示意"一个月里有很多天"
+/* 观察者小红点（"你"站在地球上，随地球自转一起动）*/
 var observer=new THREE.Mesh(new THREE.SphereGeometry(0.13,12,12),new THREE.MeshBasicMaterial({color:0xff3333}));
 observer.position.set(0,EARTH_R*0.55,EARTH_R*0.9);
 earth.add(observer);
@@ -468,6 +453,7 @@ function animate(){
     if(focusLerp>=1)focusTarget=null;
   }
   if(playing){moonAng+=baseSpd*speed;if(moonAng>Math.PI*2)moonAng-=Math.PI*2;}
+  if(playing){earth.rotation.y+=earthSpin*speed;}   // 地球自转
   /* 月球绕地公转：角度 0 在 +X（朝太阳=新月），π 在 -X（背太阳=满月）*/
   var mx=ORBIT_R*Math.cos(moonAng), mz=ORBIT_R*Math.sin(moonAng);
   moon.position.set(mx,0,mz);

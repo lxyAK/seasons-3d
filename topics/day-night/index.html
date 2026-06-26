@@ -176,6 +176,8 @@ body{
 </div>
 
 <script src="../../engine/three.min.js"></script>
+<script src="../../assets/textures/earth.js"></script>
+<script src="../../engine/earth.js"></script>
 <script>
 (function(){
 'use strict';
@@ -220,60 +222,11 @@ sun.add(glow1);
 var glow2=new THREE.Mesh(new THREE.SphereGeometry(4.8,32,32),new THREE.MeshBasicMaterial({color:0xFF8C00,transparent:true,opacity:0.1}));
 sun.add(glow2);
 
-/**
- * 在画布上画一个五角星（用来在地球纹理上标记中国位置）
- * @param {CanvasRenderingContext2D} ctx 画布上下文
- * @param {number} cx 圆心 x
- * @param {number} cy 圆心 y
- * @param {number} r 外接半径
- * @param {string} color 填充色
- */
-function drawStar(ctx,cx,cy,r,color){
-  ctx.beginPath();
-  for(var i=0;i<10;i++){
-    var ang=Math.PI/5*i-Math.PI/2, rr=i%2===0?r:r*0.4;
-    var px=cx+Math.cos(ang)*rr, py=cy+Math.sin(ang)*rr;
-    if(i===0)ctx.moveTo(px,py);else ctx.lineTo(px,py);
-  }
-  ctx.closePath();ctx.fillStyle=color;ctx.fill();
-  ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.stroke();
-}
-
-/**
- * 程序化生成一张卡通地球纹理（蓝色海洋 + 绿色大陆 + 中国红星）
- * 说明：本页面不依赖大体积 NASA 纹理，改用轻量卡通画法，适合低龄、文件小
- * @return {THREE.CanvasTexture} 可贴到球体上的纹理
- */
-function makeEarthTexture(){
-  var c=document.createElement('canvas');c.width=1024;c.height=512;
-  var x=c.getContext('2d');
-  /* 海洋底色 */
-  var g=x.createLinearGradient(0,0,0,512);
-  g.addColorStop(0,'#1a6aa8');g.addColorStop(0.5,'#2e8fd0');g.addColorStop(1,'#1a6aa8');
-  x.fillStyle=g;x.fillRect(0,0,1024,512);
-  /* 卡通大陆：用几团绿色椭圆模拟陆地 */
-  var lands=[[230,250,150,90],[470,180,120,70],[520,330,90,120],[760,250,150,100],[640,400,80,50],[880,150,70,50]];
-  x.fillStyle='#4caf50';
-  lands.forEach(function(L){x.beginPath();x.ellipse(L[0],L[1],L[2],L[3],0,0,Math.PI*2);x.fill();});
-  /* 大陆高光边缘，增加层次 */
-  x.fillStyle='rgba(120,200,120,0.5)';
-  lands.forEach(function(L){x.beginPath();x.ellipse(L[0]-L[2]*0.2,L[1]-L[3]*0.2,L[2]*0.6,L[3]*0.6,0,0,Math.PI*2);x.fill();});
-  /* 中国位置红色五角星（东经约105，北纬约35）→ 贴图坐标 */
-  drawStar(x,760,180,16,'#e74c3c');
-  var t=new THREE.CanvasTexture(c);t.needsUpdate=true;return t;
-}
-
-/* ===== 地球（自转主体）===== */
+/* ===== 地球（自转主体，复用共享地球工厂 · 真实 NASA 纹理）===== */
 var EARTH_R=3.4;
-var earth=new THREE.Mesh(
-  new THREE.SphereGeometry(EARTH_R,64,64),
-  new THREE.MeshPhongMaterial({map:makeEarthTexture(),shininess:8,specular:0x222222})
-);
-earth.userData={type:'earth'};
-scene.add(earth);
-/* 大气层光晕（淡蓝半透明壳）*/
-var atmosphere=new THREE.Mesh(new THREE.SphereGeometry(EARTH_R+0.12,64,64),new THREE.MeshBasicMaterial({color:0x4488ff,transparent:true,opacity:0.12,side:THREE.BackSide}));
-scene.add(atmosphere);
+var earthObj=KP.createEarth(THREE,{radius:EARTH_R,atmosphere:true});
+var earth=earthObj.earth;
+scene.add(earthObj.group);
 
 /* ===== 自转轴（地球腰带上方那根，仅作示意，略微倾斜）===== */
 var TILT=23.5*Math.PI/180;
