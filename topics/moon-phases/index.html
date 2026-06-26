@@ -117,6 +117,7 @@ body{
 
 <div id="phase-counter">🌕 <span id="phase-name">满月</span><span class="py" id="phase-py">mǎn yuè</span></div>
 <div id="scene-indicator">月亮绕着地球转，看它慢慢变圆又变缺～</div>
+<div id="real-badge" style="position:fixed;top:124px;right:18px;z-index:10;background:rgba(46,204,113,.18);backdrop-filter:blur(8px);border:1px solid rgba(46,204,113,.4);border-radius:14px;padding:6px 14px;color:#2ecc71;font-size:13px;pointer-events:none;display:none;max-width:220px;line-height:1.6">🔬 真实周期 · 月相一轮≈29.5天<br>月球公转一圈，地球自转约30次<br>1分钟看完一个月</div>
 
 <!-- 从地球看到的月亮 -->
 <div id="moon-view-box">
@@ -133,6 +134,7 @@ body{
   <button class="ctrl-btn" id="btn-slow" title="慢速">🐢</button>
   <button class="ctrl-btn active" id="btn-normal" title="正常">🚶</button>
   <button class="ctrl-btn" id="btn-fast" title="快速">🐇</button>
+  <button class="ctrl-btn" id="btn-real" title="真实速度(月相周期≈29.5天)">🔬</button>
   <div class="ctrl-sep"></div>
   <button class="ctrl-btn active" id="btn-voice" title="语音朗读开关">🔊</button>
   <button class="ctrl-btn active" id="btn-helper" title="显示/隐藏辅助线">💡</button>
@@ -296,6 +298,7 @@ var helpers=[orbitGroup,sightLine,beamGroup];
 
 /* ===== 运行状态 ===== */
 var moonAng=Math.PI, playing=true, speed=1, baseSpd=0.0055;  // 初始在 -X（满月）
+var realMode=false, realMoonBase=baseSpd*0.4, realEarthSpin=realMoonBase*29.53;  /* 真实周期：朔望月≈29.5天，地球自转约30次/月 */
 
 /* ===== 相机控制 ===== */
 var camH=0.6,camV=0.85,camD=26;          // 默认略俯视，方便看清整圈轨道与月相
@@ -452,8 +455,8 @@ function animate(){
     focusLerp=Math.min(1,focusLerp+0.04);camTarget.lerp(focusTarget,0.12);camUpdate();
     if(focusLerp>=1)focusTarget=null;
   }
-  if(playing){moonAng+=baseSpd*speed;if(moonAng>Math.PI*2)moonAng-=Math.PI*2;}
-  if(playing){earth.rotation.y+=earthSpin*speed;}   // 地球自转
+  if(playing){moonAng+=(realMode?realMoonBase:baseSpd)*speed;if(moonAng>Math.PI*2)moonAng-=Math.PI*2;}
+  if(playing){earth.rotation.y+=(realMode?realEarthSpin:earthSpin)*speed;}   // 地球自转
   /* 月球绕地公转：角度 0 在 +X（朝太阳=新月），π 在 -X（背太阳=满月）*/
   var mx=ORBIT_R*Math.cos(moonAng), mz=ORBIT_R*Math.sin(moonAng);
   moon.position.set(mx,0,mz);
@@ -473,10 +476,16 @@ function animate(){
 
 /* ===== 控制按钮 ===== */
 document.getElementById('btn-play').addEventListener('click',function(){playing=!playing;this.textContent=playing?'⏸':'▶';});
-function setSpd(s,id){speed=s;['btn-slow','btn-normal','btn-fast'].forEach(function(b){document.getElementById(b).classList.remove('active');});document.getElementById(id).classList.add('active');}
+function setSpd(s,id){speed=s;realMode=false;['btn-slow','btn-normal','btn-fast','btn-real'].forEach(function(b){document.getElementById(b).classList.remove('active');});document.getElementById(id).classList.add('active');document.getElementById('real-badge').style.display='none';}
 document.getElementById('btn-slow').addEventListener('click',function(){setSpd(0.4,'btn-slow');});
 document.getElementById('btn-normal').addEventListener('click',function(){setSpd(1,'btn-normal');});
 document.getElementById('btn-fast').addEventListener('click',function(){setSpd(2.6,'btn-fast');});
+document.getElementById('btn-real').addEventListener('click',function(){
+  realMode=true;speed=1;
+  ['btn-slow','btn-normal','btn-fast','btn-real'].forEach(function(b){document.getElementById(b).classList.remove('active');});
+  this.classList.add('active');
+  document.getElementById('real-badge').style.display='block';
+});
 document.getElementById('btn-voice').addEventListener('click',function(){
   voiceOn=!voiceOn;this.classList.toggle('active',voiceOn);this.textContent=voiceOn?'🔊':'🔇';
   if(!voiceOn&&'speechSynthesis' in window)speechSynthesis.cancel();

@@ -112,6 +112,7 @@ body{
 
 <div id="clock">🕐 <span class="city">中国</span> 现在：<span id="clock-time">12:00</span></div>
 <div id="scene-indicator">☀️ 白天 — 太阳照到中国啦！</div>
+<div id="real-badge" style="position:fixed;top:124px;right:18px;z-index:10;background:rgba(46,204,113,.18);backdrop-filter:blur(8px);border:1px solid rgba(46,204,113,.4);border-radius:14px;padding:6px 14px;color:#2ecc71;font-size:13px;pointer-events:none;display:none;max-width:220px;line-height:1.6">🔬 真实节奏 · 自转一圈=一天24小时<br>赤道线速度≈465米/秒<br>恒星日23小时56分 · 太阳日24小时</div>
 
 <div id="bubble"></div>
 
@@ -122,6 +123,7 @@ body{
   <button class="ctrl-btn" id="btn-slow" title="慢速">🐢</button>
   <button class="ctrl-btn active" id="btn-normal" title="正常">🚶</button>
   <button class="ctrl-btn" id="btn-fast" title="快速">🐇</button>
+  <button class="ctrl-btn" id="btn-real" title="真实速度(自转=24小时)">🔬</button>
   <div class="ctrl-sep"></div>
   <button class="ctrl-btn active" id="btn-voice" title="语音朗读开关">🔊</button>
   <button class="ctrl-btn active" id="btn-helper" title="显示/隐藏辅助线">💡</button>
@@ -295,6 +297,7 @@ var helpers=[terminator,dayLabel,nightLabel,axis,beamGroup];
 /* ===== 运行状态 ===== */
 var rot=0;                               // 地球自转角（弧度）
 var playing=true, speed=1, baseSpd=0.006;
+var realMode=false, realBase=baseSpd*0.5;  /* 真实模式：稍慢，看清"一天"的节奏 */
 
 /* ===== 相机控制（拖动旋转 / 滚轮缩放 / 平移 / 双击聚焦）===== */
 var camH=0.5,camV=0.35,camD=22;
@@ -428,7 +431,7 @@ function animate(){
     camTarget.lerp(focusTarget,0.12);camUpdate();
     if(focusLerp>=1)focusTarget=null;
   }
-  if(playing){rot+=baseSpd*speed;}
+  if(playing){rot+=(realMode?realBase*speed:baseSpd*speed);}
   earth.rotation.y=rot;                  // 地球自转
   /* 太阳光晕呼吸效果 */
   var t=Date.now()*0.001,ps=1+Math.sin(t*2)*0.05;
@@ -444,13 +447,20 @@ function animate(){
 document.getElementById('btn-play').addEventListener('click',function(){playing=!playing;this.textContent=playing?'⏸':'▶';});
 /** 设置自转速度并切换按钮高亮 */
 function setSpd(s,id){
-  speed=s;
-  ['btn-slow','btn-normal','btn-fast'].forEach(function(b){document.getElementById(b).classList.remove('active');});
+  speed=s;realMode=false;
+  ['btn-slow','btn-normal','btn-fast','btn-real'].forEach(function(b){document.getElementById(b).classList.remove('active');});
   document.getElementById(id).classList.add('active');
+  document.getElementById('real-badge').style.display='none';
 }
 document.getElementById('btn-slow').addEventListener('click',function(){setSpd(0.4,'btn-slow');});
 document.getElementById('btn-normal').addEventListener('click',function(){setSpd(1,'btn-normal');});
 document.getElementById('btn-fast').addEventListener('click',function(){setSpd(2.6,'btn-fast');});
+document.getElementById('btn-real').addEventListener('click',function(){
+  realMode=true;speed=1;
+  ['btn-slow','btn-normal','btn-fast','btn-real'].forEach(function(b){document.getElementById(b).classList.remove('active');});
+  this.classList.add('active');
+  document.getElementById('real-badge').style.display='block';
+});
 document.getElementById('btn-voice').addEventListener('click',function(){
   voiceOn=!voiceOn;this.classList.toggle('active',voiceOn);this.textContent=voiceOn?'🔊':'🔇';
   if(!voiceOn&&'speechSynthesis' in window)speechSynthesis.cancel();

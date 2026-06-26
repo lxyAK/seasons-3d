@@ -110,6 +110,7 @@ body{
 
 <div id="tide-counter">🏖️ <span class="city">海边</span>：<span id="tide-state">高潮</span></div>
 <div id="scene-indicator">月亮拉着海水，朝月亮和背月亮两边都鼓起来～</div>
+<div id="real-badge" style="position:fixed;top:124px;right:18px;z-index:10;background:rgba(46,204,113,.18);backdrop-filter:blur(8px);border:1px solid rgba(46,204,113,.4);border-radius:14px;padding:6px 14px;color:#2ecc71;font-size:13px;pointer-events:none;display:none;max-width:230px;line-height:1.6">🔬 真实节奏 · 太阴日≈24小时50分<br>一天两次高潮间隔约12小时25分<br>月球每天比太阳晚约50分钟</div>
 
 <div id="bubble"></div>
 
@@ -120,6 +121,7 @@ body{
   <button class="ctrl-btn" id="btn-slow" title="慢速">🐢</button>
   <button class="ctrl-btn active" id="btn-normal" title="正常">🚶</button>
   <button class="ctrl-btn" id="btn-fast" title="快速">🐇</button>
+  <button class="ctrl-btn" id="btn-real" title="真实速度(太阴日24h50m)">🔬</button>
   <div class="ctrl-sep"></div>
   <button class="ctrl-btn active" id="btn-voice" title="语音朗读开关">🔊</button>
   <button class="ctrl-btn active" id="btn-helper" title="显示/隐藏辅助线">💡</button>
@@ -261,6 +263,7 @@ var helpers=[orbitLine,pullLine];
 /* ===== 运行状态 ===== */
 var moonAng=0, earthRot=0, playing=true, speed=1;
 var moonSpd=0.003, earthSpin=0.03;       // 地球自转明显快于月球公转，海边一天经历多次涨落
+var realMode=false, realMoonBase=moonSpd*0.5, realEarthSpin=realMoonBase*27.32;  /* 真实节奏：恒星月≈27.3天，太阴日24h50m */
 
 /* ===== 相机控制 ===== */
 var camH=0.6,camV=0.8,camD=24;
@@ -369,7 +372,7 @@ function animate(){
     focusLerp=Math.min(1,focusLerp+0.04);camTarget.lerp(focusTarget,0.12);camUpdate();
     if(focusLerp>=1)focusTarget=null;
   }
-  if(playing){moonAng+=moonSpd*speed;earthRot+=earthSpin*speed;}
+  if(playing){moonAng+=(realMode?realMoonBase:moonSpd)*speed;earthRot+=(realMode?realEarthSpin:earthSpin)*speed;}
   if(moonAng>Math.PI*2)moonAng-=Math.PI*2;
   /* 月球位置 */
   var mx=ORBIT_R*Math.cos(moonAng),mz=ORBIT_R*Math.sin(moonAng);
@@ -393,10 +396,16 @@ function animate(){
 
 /* ===== 控制按钮 ===== */
 document.getElementById('btn-play').addEventListener('click',function(){playing=!playing;this.textContent=playing?'⏸':'▶';});
-function setSpd(s,id){speed=s;['btn-slow','btn-normal','btn-fast'].forEach(function(b){document.getElementById(b).classList.remove('active');});document.getElementById(id).classList.add('active');}
+function setSpd(s,id){speed=s;realMode=false;['btn-slow','btn-normal','btn-fast','btn-real'].forEach(function(b){document.getElementById(b).classList.remove('active');});document.getElementById(id).classList.add('active');document.getElementById('real-badge').style.display='none';}
 document.getElementById('btn-slow').addEventListener('click',function(){setSpd(0.4,'btn-slow');});
 document.getElementById('btn-normal').addEventListener('click',function(){setSpd(1,'btn-normal');});
 document.getElementById('btn-fast').addEventListener('click',function(){setSpd(2.6,'btn-fast');});
+document.getElementById('btn-real').addEventListener('click',function(){
+  realMode=true;speed=1;
+  ['btn-slow','btn-normal','btn-fast','btn-real'].forEach(function(b){document.getElementById(b).classList.remove('active');});
+  this.classList.add('active');
+  document.getElementById('real-badge').style.display='block';
+});
 document.getElementById('btn-voice').addEventListener('click',function(){
   voiceOn=!voiceOn;this.classList.toggle('active',voiceOn);this.textContent=voiceOn?'🔊':'🔇';
   if(!voiceOn&&'speechSynthesis' in window)speechSynthesis.cancel();
