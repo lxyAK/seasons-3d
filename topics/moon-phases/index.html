@@ -1,0 +1,567 @@
+<!DOCTYPE html>
+<!--
+  文件名：topics/moon-phases/index.html
+  描述：儿童科普乐园 · 「月相变化」3D 互动讲解页。讲解月亮绕地球转、太阳照亮其一半、从地球看到的圆缺变化。
+  依赖：共享引擎 ../../engine/three.min.js（Three.js r149）
+  面向：6-9 岁小学低年级
+-->
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>月亮的圆缺 · 月相变化</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{height:100%;overflow:hidden}
+body{
+  font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+  background:linear-gradient(180deg,#05060f 0%,#12122e 50%,#241640 100%);
+  user-select:none;-webkit-user-select:none;
+}
+#canvas-container{position:fixed;top:0;left:0;width:100%;height:100%;z-index:1;cursor:grab}
+#canvas-container:active{cursor:grabbing}
+
+#btn-home{position:fixed;top:18px;left:18px;z-index:40;background:rgba(255,255,255,.15);
+  backdrop-filter:blur(8px);border-radius:14px;padding:8px 14px;color:#FFD700;font-size:15px;
+  text-decoration:none;font-weight:bold;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+
+#title{position:fixed;top:18px;left:50%;transform:translateX(-50%);z-index:10;text-align:center;pointer-events:none}
+#title .py{font-size:15px;color:#aaaadd;letter-spacing:3px;margin-bottom:2px}
+#title h1{font-size:34px;color:#FFD700;text-shadow:0 0 20px rgba(255,215,0,.5),2px 2px 4px rgba(0,0,0,.8);letter-spacing:5px}
+
+#phase-counter{position:fixed;top:84px;left:50%;transform:translateX(-50%);z-index:10;
+  background:rgba(255,255,255,.12);backdrop-filter:blur(8px);border-radius:20px;padding:6px 20px;
+  color:#FFD700;font-size:17px;pointer-events:none;font-weight:bold}
+#phase-counter .py{color:#cfcfee;font-size:13px;font-weight:normal;margin-left:6px}
+
+#scene-indicator{position:fixed;top:124px;left:50%;transform:translateX(-50%);z-index:10;
+  background:rgba(255,255,255,.1);backdrop-filter:blur(8px);border-radius:20px;padding:6px 22px;
+  color:#fff;font-size:16px;pointer-events:none;max-width:90%;text-align:center}
+
+/* 左下角「从地球看到的月亮」面板 */
+#moon-view-box{position:fixed;left:18px;bottom:84px;z-index:15;background:rgba(0,0,0,.4);
+  backdrop-filter:blur(8px);border-radius:18px;padding:12px 14px 10px;text-align:center;
+  box-shadow:0 6px 22px rgba(0,0,0,.4)}
+#moon-view-box .cap{color:#fff;font-size:14px;margin-bottom:6px}
+#moon-view-box .cap b{color:#FFD700}
+#moon-view{display:block;border-radius:50%;background:#0a0a14}
+
+#bubble{position:fixed;z-index:30;background:#fff;border-radius:20px;padding:16px 44px 16px 24px;max-width:340px;
+  box-shadow:0 8px 32px rgba(0,0,0,.4);display:none;font-size:20px;line-height:1.6;color:#333}
+#bubble .py{font-size:13px;color:#999;display:block;margin-bottom:4px;letter-spacing:2px}
+#bubble b{color:#e74c3c}
+#bubble .close{position:absolute;top:8px;right:10px;width:26px;height:26px;border:none;border-radius:50%;
+  background:#eee;color:#666;font-size:16px;line-height:26px;text-align:center;cursor:pointer;padding:0}
+#bubble .close:hover{background:#e74c3c;color:#fff}
+#bubble:after{content:'';position:absolute;bottom:-10px;left:28px;border:10px solid transparent;border-top-color:#fff;border-bottom:0}
+
+#summary{position:fixed;bottom:88px;left:50%;transform:translateX(-50%);z-index:10;
+  background:rgba(0,0,0,.4);backdrop-filter:blur(8px);border-radius:16px;padding:10px 24px;
+  color:#FFD700;font-size:16px;font-weight:bold;text-align:center;pointer-events:none;display:none;max-width:88%}
+
+#controls{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);z-index:20;
+  display:flex;gap:8px;background:rgba(0,0,0,.35);backdrop-filter:blur(8px);border-radius:20px;padding:8px 12px;flex-wrap:wrap;justify-content:center}
+.ctrl-btn{width:44px;height:44px;border:none;border-radius:12px;background:rgba(255,255,255,.12);
+  font-size:19px;cursor:pointer;color:#fff;display:flex;align-items:center;justify-content:center;transition:all .2s}
+.ctrl-btn:hover{background:rgba(255,255,255,.25)}
+.ctrl-btn.active{background:#FFD700;color:#222}
+.ctrl-sep{width:1px;background:rgba(255,255,255,.2);margin:4px 2px}
+
+#hint{position:fixed;bottom:74px;left:50%;transform:translateX(-50%);z-index:10;
+  color:rgba(255,255,255,.6);font-size:13px;pointer-events:none;text-align:center;white-space:nowrap}
+
+.drawer{position:fixed;top:0;right:0;width:340px;max-width:88vw;height:100%;z-index:50;
+  background:linear-gradient(160deg,#241640,#12122e);box-shadow:-8px 0 32px rgba(0,0,0,.5);
+  padding:60px 28px 28px;color:#fff;overflow-y:auto;transform:translateX(110%);transition:transform .35s ease;display:none}
+.drawer.show{transform:translateX(0)}
+.drawer h2{color:#FFD700;font-size:26px;letter-spacing:3px}
+.drawer .py{font-size:13px;color:#aaaadd;letter-spacing:2px;display:block;margin:4px 0 18px}
+.drawer .close{position:absolute;top:16px;right:18px;width:34px;height:34px;border:none;border-radius:50%;
+  background:rgba(255,255,255,.15);color:#fff;font-size:20px;cursor:pointer}
+.drawer .close:hover{background:#e74c3c}
+#summary-card ul{list-style:none;margin-top:6px}
+#summary-card li{position:relative;padding:9px 0 9px 26px;font-size:17px;line-height:1.5;border-bottom:1px dashed rgba(255,255,255,.12)}
+#summary-card li:before{content:'🌙';position:absolute;left:0;font-size:14px}
+#summary-card b{color:#FFD700}
+
+.q-block{margin-bottom:22px}
+.q-block .q{font-size:18px;font-weight:bold;margin-bottom:10px;line-height:1.4}
+.q-opt{display:block;width:100%;text-align:left;margin:7px 0;padding:11px 14px;border:none;border-radius:12px;
+  background:rgba(255,255,255,.1);color:#fff;font-size:16px;cursor:pointer;transition:all .2s}
+.q-opt:hover{background:rgba(255,255,255,.2)}
+.q-opt.right{background:#27ae60;color:#fff}
+.q-opt.wrong{background:#e74c3c;color:#fff}
+#quiz-score{font-size:20px;color:#FFD700;font-weight:bold;text-align:center;margin-top:10px;min-height:28px}
+
+#intro{position:fixed;inset:0;z-index:100;background:rgba(5,6,15,.93);display:flex;align-items:center;justify-content:center}
+.intro-box{background:linear-gradient(160deg,#3a2a6a,#12122e);border-radius:28px;padding:34px 30px;max-width:380px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.5)}
+.intro-box h2{color:#FFD700;font-size:30px;margin-bottom:6px}
+.intro-box .sub{color:#fff;font-size:17px;opacity:.9;margin-bottom:18px}
+.intro-box .tips{text-align:left;color:#ddd;font-size:15px;line-height:2;background:rgba(0,0,0,.25);border-radius:16px;padding:14px 18px}
+#intro-start{margin-top:22px;background:#FFD700;color:#222;border:none;border-radius:18px;padding:13px 40px;font-size:20px;font-weight:bold;cursor:pointer}
+#intro-start:hover{background:#ffe44d}
+
+@keyframes fadeInUp{from{opacity:0;transform:translate(-50%,20px)}to{opacity:1;transform:translate(-50%,0)}}
+</style>
+</head>
+<body>
+
+<div id="canvas-container"></div>
+
+<a href="../../index.html" id="btn-home" title="返回乐园">🏠 乐园</a>
+
+<div id="title">
+  <div class="py">yuè xiàng biàn huà</div>
+  <h1>月亮的圆缺</h1>
+</div>
+
+<div id="phase-counter">🌕 <span id="phase-name">满月</span><span class="py" id="phase-py">mǎn yuè</span></div>
+<div id="scene-indicator">月亮绕着地球转，看它慢慢变圆又变缺～</div>
+
+<!-- 从地球看到的月亮 -->
+<div id="moon-view-box">
+  <div class="cap">🔭 <b>你</b>在地球上看到的月亮</div>
+  <canvas id="moon-view" width="140" height="140"></canvas>
+</div>
+
+<div id="bubble"></div>
+
+<div id="summary">月亮绕着地球转，太阳照它一半亮，转来转去角度变，圆圆缺缺看得见</div>
+
+<div id="controls">
+  <button class="ctrl-btn" id="btn-play" title="播放/暂停">⏸</button>
+  <button class="ctrl-btn" id="btn-slow" title="慢速">🐢</button>
+  <button class="ctrl-btn active" id="btn-normal" title="正常">🚶</button>
+  <button class="ctrl-btn" id="btn-fast" title="快速">🐇</button>
+  <div class="ctrl-sep"></div>
+  <button class="ctrl-btn active" id="btn-voice" title="语音朗读开关">🔊</button>
+  <button class="ctrl-btn active" id="btn-helper" title="显示/隐藏辅助线">💡</button>
+  <button class="ctrl-btn" id="btn-summary" title="知识点小结">📖</button>
+  <button class="ctrl-btn" id="btn-quiz" title="小测验">📝</button>
+  <button class="ctrl-btn" id="btn-view" title="重置视角">🎯</button>
+  <button class="ctrl-btn" id="btn-restart" title="重新开始">🔄</button>
+</div>
+
+<div id="hint">👆 拖动转视角 · 滚轮缩放 · 双击聚焦 · 点太阳/地球/月亮有解说</div>
+
+<div class="drawer" id="summary-card">
+  <button class="close" id="summary-close" title="关闭">×</button>
+  <h2>月相知识小结</h2>
+  <span class="py">yuè xiàng zhī shi xiǎo jié</span>
+  <ul>
+    <li>月亮<b>自己不发光</b>，是<b>太阳</b>照亮它☀️</li>
+    <li>太阳只能照亮月亮<b>朝着太阳的一半</b></li>
+    <li>月亮绕着<b>地球</b>转，约<b>一个月</b>转一圈🌍</li>
+    <li>月亮位置变了，我们看到的<b>亮的部分</b>就变了</li>
+    <li>看不见叫<b>新月</b>🌑，最圆叫<b>满月</b>🌕</li>
+    <li>一半亮叫<b>弦月</b>🌓，圆缺一轮约<b>30天</b></li>
+    <li>口诀：月亮绕着地球转，圆圆缺缺看得见</li>
+  </ul>
+</div>
+
+<div class="drawer" id="quiz-card">
+  <button class="close" id="quiz-close" title="关闭">×</button>
+  <h2>动脑小测验</h2>
+  <span class="py">dòng nǎo xiǎo cè yàn</span>
+  <div id="quiz-body"></div>
+  <div id="quiz-score"></div>
+</div>
+
+<div id="intro">
+  <div class="intro-box">
+    <h2>小朋友，快来！</h2>
+    <div class="sub">看看月亮为什么有圆有缺～</div>
+    <div class="tips">
+      <span>🌙</span> 月亮自己不发光，是太阳照亮它<br>
+      <span>🌍</span> 月亮绕着地球转，一个月一圈<br>
+      <span>🔭</span> 左下角是<b>你</b>从地球看到的月亮<br>
+      <span>☀️</span> 太阳在右边，只照亮月亮一半<br>
+      <span>🖱️</span> 拖动转视角 · 滚轮缩放<br>
+      <span>🔊</span> 点喇叭可以听解说哦
+    </div>
+    <button id="intro-start">开始观看 🚀</button>
+  </div>
+</div>
+
+<script src="../../engine/three.min.js"></script>
+<script>
+(function(){
+'use strict';
+
+/* ===== 基础三件套 ===== */
+var container=document.getElementById('canvas-container');
+var scene=new THREE.Scene();
+scene.background=new THREE.Color(0x05060f);
+var camera=new THREE.PerspectiveCamera(50,innerWidth/innerHeight,0.1,500);
+var renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+container.appendChild(renderer.domElement);
+
+/* ===== 灯光 ===== */
+/* 弱环境光让背阳面"暗但可见"；太阳点光源放在远处 +X，决定月球/地球的明暗面 */
+scene.add(new THREE.AmbientLight(0x223344,0.18));
+var SUN_X=26;
+var sunLight=new THREE.PointLight(0xfff5d0,3,0,0);   // distance=0 表示不衰减，近似平行光
+sunLight.position.set(SUN_X,0,0);
+scene.add(sunLight);
+
+/* ===== 星空 ===== */
+(function(){
+  var g=new THREE.BufferGeometry(),p=[];
+  for(var i=0;i<1400;i++){
+    var r=120+Math.random()*220,t=Math.random()*Math.PI*2,ph=Math.acos(Math.random()*2-1);
+    p.push(r*Math.sin(ph)*Math.cos(t),r*Math.sin(ph)*Math.sin(t),r*Math.cos(ph));
+  }
+  g.setAttribute('position',new THREE.Float32BufferAttribute(p,3));
+  scene.add(new THREE.Points(g,new THREE.PointsMaterial({color:0xffffff,size:0.7,sizeAttenuation:true})));
+})();
+
+/* ===== 太阳（远处 +X，带光晕）===== */
+var sun=new THREE.Mesh(new THREE.SphereGeometry(3.2,32,32),new THREE.MeshBasicMaterial({color:0xFFD700}));
+sun.position.set(SUN_X,0,0);
+sun.userData={type:'sun'};
+scene.add(sun);
+sun.add(new THREE.Mesh(new THREE.SphereGeometry(4,32,32),new THREE.MeshBasicMaterial({color:0xFFA500,transparent:true,opacity:0.25})));
+sun.add(new THREE.Mesh(new THREE.SphereGeometry(5,32,32),new THREE.MeshBasicMaterial({color:0xFF8C00,transparent:true,opacity:0.1})));
+
+/**
+ * 程序化生成卡通地球纹理（蓝海 + 绿陆）
+ * @return {THREE.CanvasTexture}
+ */
+function makeEarthTexture(){
+  var c=document.createElement('canvas');c.width=512;c.height=256;
+  var x=c.getContext('2d');
+  var g=x.createLinearGradient(0,0,0,256);
+  g.addColorStop(0,'#1a6aa8');g.addColorStop(0.5,'#2e8fd0');g.addColorStop(1,'#1a6aa8');
+  x.fillStyle=g;x.fillRect(0,0,512,256);
+  x.fillStyle='#4caf50';
+  [[120,120,70,45],[250,90,55,32],[280,160,42,55],[390,130,72,46]].forEach(function(L){
+    x.beginPath();x.ellipse(L[0],L[1],L[2],L[3],0,0,Math.PI*2);x.fill();
+  });
+  var t=new THREE.CanvasTexture(c);t.needsUpdate=true;return t;
+}
+
+/**
+ * 程序化生成月球纹理（灰色表面 + 陨石坑 + 月海）
+ * @return {THREE.CanvasTexture}
+ */
+function makeMoonTexture(){
+  var c=document.createElement('canvas');c.width=512;c.height=256;
+  var x=c.getContext('2d');
+  x.fillStyle='#cfcfcf';x.fillRect(0,0,512,256);
+  for(var i=0;i<70;i++){
+    var cx=Math.random()*512,cy=Math.random()*256,cr=Math.random()*11+3;
+    x.fillStyle='rgba(110,110,110,'+(0.3+Math.random()*0.4)+')';
+    x.beginPath();x.arc(cx,cy,cr,0,Math.PI*2);x.fill();
+    x.fillStyle='rgba(235,235,235,0.4)';
+    x.beginPath();x.arc(cx-cr*0.3,cy-cr*0.3,cr*0.7,0,Math.PI*2);x.fill();
+  }
+  x.fillStyle='rgba(120,120,130,0.45)';
+  [[130,120,55,38],[300,95,46,32],[360,160,38,28]].forEach(function(M){
+    x.beginPath();x.ellipse(M[0],M[1],M[2],M[3],0,0,Math.PI*2);x.fill();
+  });
+  var t=new THREE.CanvasTexture(c);t.needsUpdate=true;return t;
+}
+
+/* ===== 地球（居中）===== */
+var EARTH_R=1.7;
+var earth=new THREE.Mesh(new THREE.SphereGeometry(EARTH_R,48,48),new THREE.MeshPhongMaterial({map:makeEarthTexture(),shininess:6,specular:0x222222}));
+earth.userData={type:'earth'};
+scene.add(earth);
+scene.add(new THREE.Mesh(new THREE.SphereGeometry(EARTH_R+0.08,48,48),new THREE.MeshBasicMaterial({color:0x4488ff,transparent:true,opacity:0.12,side:THREE.BackSide})));
+/* 观察者小红点（"你"站在地球上）*/
+var observer=new THREE.Mesh(new THREE.SphereGeometry(0.13,12,12),new THREE.MeshBasicMaterial({color:0xff3333}));
+observer.position.set(0,EARTH_R*0.55,EARTH_R*0.9);
+earth.add(observer);
+
+/* ===== 月球（绕地球公转）===== */
+var MOON_R=0.62, ORBIT_R=7;
+var moon=new THREE.Mesh(new THREE.SphereGeometry(MOON_R,40,40),new THREE.MeshPhongMaterial({map:makeMoonTexture(),shininess:2}));
+moon.userData={type:'moon'};
+scene.add(moon);
+
+/* 月球公转轨道线（白道）+ 八个月相位置点 */
+var orbitGroup=new THREE.Group();scene.add(orbitGroup);
+(function(){
+  var pts=[];
+  for(var i=0;i<=72;i++){var a=i/72*Math.PI*2;pts.push(new THREE.Vector3(ORBIT_R*Math.cos(a),0,ORBIT_R*Math.sin(a)));}
+  var g=new THREE.BufferGeometry().setFromPoints(pts);
+  orbitGroup.add(new THREE.LineLoop(g,new THREE.LineBasicMaterial({color:0x8888aa,transparent:true,opacity:0.4})));
+})();
+
+/* ===== 月→地 视线（连接地球与月亮，示意我们朝哪看）===== */
+var sightGeo=new THREE.BufferGeometry();
+sightGeo.setAttribute('position',new THREE.Float32BufferAttribute([0,0,0,0,0,0],3));
+var sightLine=new THREE.Line(sightGeo,new THREE.LineDashedMaterial({color:0xff8888,transparent:true,opacity:0.5,dashSize:0.6,gapSize:0.4}));
+scene.add(sightLine);
+
+/* ===== 阳光光束（从太阳射来的几道金箭头）===== */
+var beamGroup=new THREE.Group();scene.add(beamGroup);
+var beams=[];
+for(var bi=0;bi<5;bi++){
+  var len=4,geo=new THREE.ConeGeometry(0.15,len,8);geo.translate(0,len/2,0);
+  var beam=new THREE.Mesh(geo,new THREE.MeshBasicMaterial({color:0xffdd44,transparent:true,opacity:0.45}));
+  beam.rotation.z=Math.PI/2;beam.position.set(SUN_X-4,(bi-2)*2,0);
+  beamGroup.add(beam);beams.push(beam);
+}
+
+/* ===== 辅助元素统一管理 ===== */
+var helpers=[orbitGroup,sightLine,beamGroup];
+
+/* ===== 运行状态 ===== */
+var moonAng=Math.PI, playing=true, speed=1, baseSpd=0.0055;  // 初始在 -X（满月）
+
+/* ===== 相机控制 ===== */
+var camH=0.6,camV=0.85,camD=26;          // 默认略俯视，方便看清整圈轨道与月相
+var camTarget=new THREE.Vector3(0,0,0);
+var focusTarget=null,focusLerp=0;
+function camUpdate(){
+  camera.position.set(
+    camTarget.x+camD*Math.cos(camV)*Math.sin(camH),
+    camTarget.y+camD*Math.sin(camV),
+    camTarget.z+camD*Math.cos(camV)*Math.cos(camH)
+  );
+  camera.lookAt(camTarget.x,camTarget.y,camTarget.z);
+}
+camUpdate();
+
+var drag=false,moved=false,dsx=0,dsy=0,lx=0,ly=0,panMode=false,panStart=null;
+function down(x,y,isPan){drag=true;moved=false;dsx=lx=x;dsy=ly=y;panMode=isPan;}
+function move(x,y){
+  if(!drag)return;
+  if(Math.abs(x-dsx)>5||Math.abs(y-dsy)>5)moved=true;
+  if(panMode){var ps=camD*0.0015;camTarget.x-=(x-lx)*ps*Math.cos(camH);camTarget.z+=(x-lx)*ps*Math.sin(camH);camTarget.y+=(y-ly)*ps;}
+  else{camH-=(x-lx)*0.006;camV=Math.max(0.05,Math.min(1.4,camV+(y-ly)*0.006));}
+  lx=x;ly=y;camUpdate();
+}
+function up(x,y){if(drag&&!moved&&!panMode)doClick(x,y);drag=false;panMode=false;}
+
+var cv=renderer.domElement;
+cv.addEventListener('mousedown',function(e){down(e.clientX,e.clientY,e.button===2||e.shiftKey);if(e.button===2)e.preventDefault();});
+addEventListener('mousemove',function(e){move(e.clientX,e.clientY);});
+addEventListener('mouseup',function(e){up(e.clientX,e.clientY);});
+cv.addEventListener('contextmenu',function(e){e.preventDefault();});
+cv.addEventListener('touchstart',function(e){if(e.touches.length===1){e.preventDefault();down(e.touches[0].clientX,e.touches[0].clientY,false);}else if(e.touches.length===2){e.preventDefault();panStart={x:(e.touches[0].clientX+e.touches[1].clientX)/2,y:(e.touches[0].clientY+e.touches[1].clientY)/2};}});
+cv.addEventListener('touchmove',function(e){
+  if(e.touches.length===1){e.preventDefault();move(e.touches[0].clientX,e.touches[0].clientY);}
+  else if(e.touches.length===2&&panStart){e.preventDefault();var cx=(e.touches[0].clientX+e.touches[1].clientX)/2,cy=(e.touches[0].clientY+e.touches[1].clientY)/2;var ps=camD*0.0015;camTarget.x-=(cx-panStart.x)*ps*Math.cos(camH);camTarget.z+=(cx-panStart.x)*ps*Math.sin(camH);camTarget.y+=(cy-panStart.y)*ps;panStart={x:cx,y:cy};camUpdate();}
+});
+cv.addEventListener('touchend',function(e){if(e.changedTouches.length>0)up(e.changedTouches[0].clientX,e.changedTouches[0].clientY);panStart=null;});
+cv.addEventListener('wheel',function(e){e.preventDefault();camD=Math.max(10,Math.min(90,camD+e.deltaY*0.02));camUpdate();},{passive:false});
+cv.addEventListener('dblclick',function(e){
+  ndc.x=e.clientX/innerWidth*2-1;ndc.y=-(e.clientY/innerHeight)*2+1;
+  ray.setFromCamera(ndc,camera);
+  var hits=ray.intersectObjects([sun,earth,moon]);
+  if(hits.length>0){focusTarget=hits[0].object.getWorldPosition(new THREE.Vector3()).clone();focusLerp=0;}
+});
+
+/* ===== 语音朗读 ===== */
+var voiceOn=true;
+function speak(html){
+  if(!voiceOn||!('speechSynthesis' in window))return;
+  var text=html.replace(/<[^>]+>/g,'').replace(/\s+/g,'');
+  try{speechSynthesis.cancel();var u=new SpeechSynthesisUtterance(text);u.lang='zh-CN';u.rate=0.95;u.pitch=1.1;speechSynthesis.speak(u);}catch(e){}
+}
+
+/* ===== 点击解说 ===== */
+var ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+var bubble=document.getElementById('bubble');
+function showBubble(x,y,py,html){
+  bubble.innerHTML='<button class="close" id="bubble-close">×</button><span class="py">'+py+'</span>'+html;
+  bubble.style.display='block';
+  var bw=bubble.offsetWidth||340,bh=bubble.offsetHeight||80;
+  bubble.style.left=Math.max(10,Math.min(x+20,innerWidth-bw-10))+'px';
+  bubble.style.top=Math.max(130,Math.min(y-bh-20,innerHeight-bh-110))+'px';
+  var btn=document.getElementById('bubble-close');
+  if(btn)btn.addEventListener('click',function(){bubble.style.display='none';speechSynthesis&&speechSynthesis.cancel();});
+  speak(py+'。'+html);
+}
+function doClick(cx,cy){
+  ndc.x=cx/innerWidth*2-1;ndc.y=-(cy/innerHeight)*2+1;
+  ray.setFromCamera(ndc,camera);
+  var hits=ray.intersectObjects([sun,earth,moon]);
+  if(hits.length===0){bubble.style.display='none';return;}
+  var u=hits[0].object.userData;
+  var sp=hits[0].object.getWorldPosition(new THREE.Vector3()).project(camera);
+  var sx=(sp.x+1)/2*innerWidth, sy=(-sp.y+1)/2*innerHeight;
+  if(u.type==='sun') showBubble(sx,sy,'tài yáng','太阳是大火球🔥 是它<b>照亮</b>了月亮，月亮自己<b>不发光</b>哦！');
+  else if(u.type==='earth') showBubble(sx,sy,'dì qiú','我们住在<b>地球</b>上🌍 月亮绕着地球转，红点就是<b>看月亮的你</b>～');
+  else if(u.type==='moon') showBubble(sx,sy,'yuè liang','月亮🌙 太阳只照亮它<b>朝太阳的一半</b>！它转到不同位置，我们看到的<b>亮的部分</b>就不一样～');
+}
+
+/* ===== 「从地球看到的月亮」2D 绘制 ===== */
+var mvCanvas=document.getElementById('moon-view');
+var mvCtx=mvCanvas.getContext('2d');
+var MV_R=58, MV_CX=70, MV_CY=70;
+/**
+ * 按月相角绘制从地球看到的月亮形状
+ * @param {number} theta 月相角：0=新月(全黑)，π=满月(全亮)，2π回到新月
+ *   原理：被照亮的一面朝太阳；从地球看，可见亮区比例 =(1-cosθ)/2
+ *   0<θ<π 为"上弦/盈"，亮面在右；π<θ<2π 为"下弦/亏"，亮面在左
+ */
+function drawMoonView(theta){
+  mvCtx.clearRect(0,0,140,140);
+  /* 暗面底盘 */
+  mvCtx.beginPath();mvCtx.arc(MV_CX,MV_CY,MV_R,0,Math.PI*2);mvCtx.fillStyle='#3a3a46';mvCtx.fill();
+  var lit=(1-Math.cos(theta))/2;
+  if(lit>0.004){
+    var waxing=theta<Math.PI;           // 盈（亮面在右）/ 亏（亮面在左）
+    var k=Math.cos(theta);              // 终结线（明暗界）相对半径的比例，带符号
+    mvCtx.fillStyle='#f6f2dc';
+    /* 逐行扫描填充亮区：每一行亮区在 [终结线, 边缘] 之间 */
+    for(var dy=-MV_R;dy<=MV_R;dy++){
+      var w=Math.sqrt(Math.max(0,MV_R*MV_R-dy*dy));   // 该行圆盘半宽
+      var xt=w*k;                       // 该行终结线 x（椭圆，随 w 缩放）
+      var a,b;
+      if(waxing){a=xt;b=w;}             // 盈：右侧 [xt, +w] 为亮
+      else{a=-w;b=-xt;}                 // 亏：左侧 [-w, -xt] 为亮
+      if(b>a)mvCtx.fillRect(MV_CX+a,MV_CY+dy,b-a,1);
+    }
+  }
+  /* 外圈描边 */
+  mvCtx.beginPath();mvCtx.arc(MV_CX,MV_CY,MV_R,0,Math.PI*2);
+  mvCtx.strokeStyle='rgba(255,255,255,0.25)';mvCtx.lineWidth=1.5;mvCtx.stroke();
+}
+
+/* ===== 月相名称（八相）===== */
+var phaseNameEl=document.getElementById('phase-name');
+var phasePyEl=document.getElementById('phase-py');
+var sInd=document.getElementById('scene-indicator');
+var phaseEmojiHost=document.getElementById('phase-counter');
+var lastPhaseKey='';
+/**
+ * 根据月相角返回当前月相的名称/拼音/emoji/讲解
+ * @param {number} a 月相角 [0,2π)
+ * @return {{name:string,py:string,emoji:string,desc:string,key:string}}
+ */
+function phaseInfo(a){
+  var seg=Math.floor(((a+Math.PI/8)%(Math.PI*2))/(Math.PI/4));  // 0..7，八等分
+  var table=[
+    {name:'新月',py:'xīn yuè',emoji:'🌑',desc:'🌑 新月 — 月亮在太阳这边，几乎看不见！'},
+    {name:'娥眉月',py:'é méi yuè',emoji:'🌒',desc:'🌒 娥眉月 — 弯弯一条细牙，亮在右边～'},
+    {name:'上弦月',py:'shàng xián yuè',emoji:'🌓',desc:'🌓 上弦月 — 右边亮一半！'},
+    {name:'盈凸月',py:'yíng tū yuè',emoji:'🌔',desc:'🌔 盈凸月 — 快圆啦，越来越亮！'},
+    {name:'满月',py:'mǎn yuè',emoji:'🌕',desc:'🌕 满月 — 圆圆的，最亮最好看！'},
+    {name:'亏凸月',py:'kuī tū yuè',emoji:'🌖',desc:'🌖 亏凸月 — 开始变缺，左边还很亮～'},
+    {name:'下弦月',py:'xià xián yuè',emoji:'🌗',desc:'🌗 下弦月 — 左边亮一半！'},
+    {name:'残月',py:'cán yuè',emoji:'🌘',desc:'🌘 残月 — 只剩弯弯一条，亮在左边～'}
+  ];
+  var info=table[seg];info.key=info.name;return info;
+}
+/** 更新顶部月相名、拼音、emoji、场景描述 */
+function updatePhaseText(a){
+  var info=phaseInfo(a);
+  if(info.key===lastPhaseKey)return;
+  lastPhaseKey=info.key;
+  phaseNameEl.textContent=info.name;
+  phasePyEl.textContent=' '+info.py;
+  phaseEmojiHost.childNodes[0].textContent=info.emoji+' ';
+  sInd.textContent=info.desc;
+}
+
+/* ===== 动画主循环 ===== */
+function animate(){
+  requestAnimationFrame(animate);
+  if(focusTarget&&focusLerp<1){
+    focusLerp=Math.min(1,focusLerp+0.04);camTarget.lerp(focusTarget,0.12);camUpdate();
+    if(focusLerp>=1)focusTarget=null;
+  }
+  if(playing){moonAng+=baseSpd*speed;if(moonAng>Math.PI*2)moonAng-=Math.PI*2;}
+  /* 月球绕地公转：角度 0 在 +X（朝太阳=新月），π 在 -X（背太阳=满月）*/
+  var mx=ORBIT_R*Math.cos(moonAng), mz=ORBIT_R*Math.sin(moonAng);
+  moon.position.set(mx,0,mz);
+  moon.rotation.y=moonAng;                // 月球同步自转（潮汐锁定，永远同一面朝地球）
+  /* 视线：地球 → 月亮 */
+  var pa=sightGeo.attributes.position.array;
+  pa[0]=0;pa[1]=0;pa[2]=0;pa[3]=mx;pa[4]=0;pa[5]=mz;
+  sightGeo.attributes.position.needsUpdate=true;sightLine.computeLineDistances();
+  /* 光晕/光束动画 */
+  var t=Date.now()*0.001;
+  beams.forEach(function(b,i){b.position.x=SUN_X-4-((t*2+i*0.6)%5);});
+  /* 月相角 = 月亮相对太阳的方位：moonAng 本身即满足（0新月、π满月）*/
+  drawMoonView(moonAng);
+  updatePhaseText(moonAng);
+  renderer.render(scene,camera);
+}
+
+/* ===== 控制按钮 ===== */
+document.getElementById('btn-play').addEventListener('click',function(){playing=!playing;this.textContent=playing?'⏸':'▶';});
+function setSpd(s,id){speed=s;['btn-slow','btn-normal','btn-fast'].forEach(function(b){document.getElementById(b).classList.remove('active');});document.getElementById(id).classList.add('active');}
+document.getElementById('btn-slow').addEventListener('click',function(){setSpd(0.4,'btn-slow');});
+document.getElementById('btn-normal').addEventListener('click',function(){setSpd(1,'btn-normal');});
+document.getElementById('btn-fast').addEventListener('click',function(){setSpd(2.6,'btn-fast');});
+document.getElementById('btn-voice').addEventListener('click',function(){
+  voiceOn=!voiceOn;this.classList.toggle('active',voiceOn);this.textContent=voiceOn?'🔊':'🔇';
+  if(!voiceOn&&'speechSynthesis' in window)speechSynthesis.cancel();
+});
+document.getElementById('btn-helper').addEventListener('click',function(){
+  var on=!orbitGroup.visible;helpers.forEach(function(h){h.visible=on;});this.classList.toggle('active',on);
+});
+document.getElementById('btn-view').addEventListener('click',function(){
+  focusTarget=new THREE.Vector3(0,0,0);focusLerp=0;camH=0.6;camV=0.85;camD=26;
+});
+document.getElementById('btn-restart').addEventListener('click',function(){
+  moonAng=Math.PI;playing=true;document.getElementById('btn-play').textContent='⏸';
+  document.getElementById('summary').style.display='none';lastPhaseKey='';
+});
+
+/* ===== 知识小结 ===== */
+var summaryCard=document.getElementById('summary-card');
+document.getElementById('btn-summary').addEventListener('click',function(){summaryCard.style.display='block';setTimeout(function(){summaryCard.classList.add('show');},10);});
+document.getElementById('summary-close').addEventListener('click',function(){summaryCard.classList.remove('show');setTimeout(function(){summaryCard.style.display='none';},350);});
+
+/* ===== 小测验 ===== */
+var QUIZ=[
+  {q:'1. 月亮自己会发光吗？',opts:['会，像太阳一样','不会，是太阳照亮它','只有晚上会发光'],answer:1},
+  {q:'2. 月亮为什么有圆有缺？',opts:['月亮被云遮住了','月亮位置变了，看到的亮面不同','月亮真的缺了一块'],answer:1},
+  {q:'3. 月亮绕地球转一圈，大约是多久？',opts:['一天','一个月','一年'],answer:1}
+];
+var quizCard=document.getElementById('quiz-card');
+var quizBody=document.getElementById('quiz-body');
+var quizScoreEl=document.getElementById('quiz-score');
+var quizDone=[];
+function renderQuiz(){
+  quizDone=QUIZ.map(function(){return false;});
+  quizScoreEl.textContent='';
+  quizBody.innerHTML=QUIZ.map(function(item,qi){
+    var opts=item.opts.map(function(o,oi){return '<button class="q-opt" data-q="'+qi+'" data-o="'+oi+'">'+o+'</button>';}).join('');
+    return '<div class="q-block"><div class="q">'+item.q+'</div>'+opts+'</div>';
+  }).join('');
+  quizBody.querySelectorAll('.q-opt').forEach(function(btn){
+    btn.addEventListener('click',function(){
+      var qi=+this.dataset.q,oi=+this.dataset.o,item=QUIZ[qi];
+      var sibs=quizBody.querySelectorAll('.q-opt[data-q="'+qi+'"]');
+      sibs.forEach(function(b){b.disabled=true;});
+      if(oi===item.answer){this.classList.add('right');quizDone[qi]=true;speak('答对啦，真棒！');}
+      else{this.classList.add('wrong');sibs[item.answer].classList.add('right');speak('再想想哦');}
+      updateScore();
+    });
+  });
+}
+function updateScore(){
+  var right=quizDone.filter(Boolean).length;
+  if(quizBody.querySelectorAll('.q-opt:disabled').length>0){
+    quizScoreEl.textContent='⭐'.repeat(right)+'  答对 '+right+' / '+QUIZ.length+' 题';
+  }
+}
+document.getElementById('btn-quiz').addEventListener('click',function(){renderQuiz();quizCard.style.display='block';setTimeout(function(){quizCard.classList.add('show');},10);});
+document.getElementById('quiz-close').addEventListener('click',function(){quizCard.classList.remove('show');setTimeout(function(){quizCard.style.display='none';},350);});
+
+/* ===== 介绍页 ===== */
+document.getElementById('intro-start').addEventListener('click',function(){
+  document.getElementById('intro').style.display='none';
+  var sm=document.getElementById('summary');sm.style.display='block';sm.style.animation='fadeInUp .8s ease';
+  speak('月亮绕着地球转，圆圆缺缺看得见');
+});
+
+/* ===== 窗口缩放 ===== */
+addEventListener('resize',function(){camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+
+/* ===== 启动 ===== */
+animate();
+
+})();
+</script>
+</body>
+</html>
