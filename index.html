@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>科普乐园 · 小朋友的科学世界</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{min-height:100%}
+body{
+  font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB",sans-serif;
+  background:linear-gradient(180deg,#0a0e27 0%,#1a1a3e 50%,#2d1b4e 100%);
+  background-attachment:fixed;
+  color:#fff;-webkit-user-select:none;user-select:none;
+  min-height:100vh;overflow-x:hidden;
+}
+
+/* 星空背景 */
+.stars{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.stars i{position:absolute;background:#fff;border-radius:50%;opacity:.7;animation:twinkle 3s infinite ease-in-out}
+@keyframes twinkle{0%,100%{opacity:.2}50%{opacity:.9}}
+
+/* 顶部标题 */
+header{position:relative;z-index:2;text-align:center;padding:48px 20px 24px}
+header .py{font-size:16px;color:#aaaadd;letter-spacing:4px;margin-bottom:6px}
+header h1{font-size:clamp(34px,7vw,56px);color:#FFD700;
+  text-shadow:0 0 24px rgba(255,215,0,.5),2px 2px 6px rgba(0,0,0,.8);letter-spacing:8px}
+header .sub{margin-top:14px;font-size:clamp(16px,3.5vw,20px);color:#ffffff;opacity:.85}
+header .sub b{color:#FFD700}
+
+/* 卡片网格 */
+.grid{position:relative;z-index:2;max-width:1080px;margin:0 auto;padding:24px 20px 60px;
+  display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:26px}
+
+.card{display:block;text-decoration:none;color:#fff;border-radius:26px;padding:28px 24px;
+  position:relative;overflow:hidden;cursor:pointer;
+  box-shadow:0 10px 36px rgba(0,0,0,.4);
+  transition:transform .25s ease,box-shadow .25s ease;
+  min-height:230px;display:flex;flex-direction:column;justify-content:space-between}
+.card:hover,.card:focus-visible{transform:translateY(-8px) scale(1.02);box-shadow:0 18px 48px rgba(0,0,0,.5)}
+.card .emoji{font-size:74px;line-height:1;filter:drop-shadow(0 4px 12px rgba(0,0,0,.3));
+  transition:transform .4s ease}
+.card:hover .emoji{transform:scale(1.12) rotate(-6deg)}
+.card .name{font-size:30px;font-weight:bold;letter-spacing:3px;text-shadow:0 2px 8px rgba(0,0,0,.35)}
+.card .py{font-size:15px;letter-spacing:2px;opacity:.9;margin-top:4px}
+.card .desc{font-size:15px;opacity:.92;margin-top:10px;line-height:1.5}
+.card .go{margin-top:14px;display:inline-block;background:rgba(255,255,255,.25);
+  backdrop-filter:blur(6px);border-radius:16px;padding:7px 18px;font-size:16px;font-weight:bold;align-self:flex-start}
+
+/* 主题配色 */
+.c-seasons{background:linear-gradient(135deg,#F5A623,#7ED321 80%)}
+.c-daynight{background:linear-gradient(135deg,#2980b9,#fdcb6e)}
+.c-moon{background:linear-gradient(135deg,#34495e,#9b95c9)}
+
+/* 敬请期待状态 */
+.card.soon{opacity:.6;cursor:default}
+.card.soon:hover{transform:none;box-shadow:0 10px 36px rgba(0,0,0,.4)}
+.card.soon:hover .emoji{transform:none}
+.card .soon-tag{position:absolute;top:16px;right:16px;background:rgba(0,0,0,.4);
+  border-radius:14px;padding:5px 14px;font-size:14px;font-weight:bold}
+
+footer{position:relative;z-index:2;text-align:center;padding:10px 20px 40px;color:#8888bb;font-size:13px}
+</style>
+</head>
+<body>
+
+<div class="stars" id="stars"></div>
+
+<header>
+  <div class="py">kē pǔ lè yuán</div>
+  <h1>科普乐园</h1>
+  <div class="sub">小朋友，快来！一起看看 <b>奇妙的科学世界</b> 🌍✨</div>
+</header>
+
+<main class="grid">
+
+  <a class="card c-seasons" href="topics/seasons/index.html">
+    <div class="emoji">🌍</div>
+    <div>
+      <div class="name">四季形成</div>
+      <div class="py">sì jì xíng chéng</div>
+      <div class="desc">地球歪着脖子绕太阳转，转出春夏秋冬～</div>
+    </div>
+    <span class="go">开始观看 🚀</span>
+  </a>
+
+  <a class="card c-daynight" href="topics/day-night/index.html">
+    <div class="emoji">🌗</div>
+    <div>
+      <div class="name">昼夜更替</div>
+      <div class="py">zhòu yè gēng tì</div>
+      <div class="desc">地球自己转一圈就是一天，白天黑夜换着来！</div>
+    </div>
+    <span class="go">开始观看 🚀</span>
+  </a>
+
+  <a class="card c-moon" href="topics/moon-phases/index.html">
+    <div class="emoji">🌙</div>
+    <div>
+      <div class="name">月相变化</div>
+      <div class="py">yuè xiàng biàn huà</div>
+      <div class="desc">月亮绕着地球转，圆圆缺缺真有趣！</div>
+    </div>
+    <span class="go">开始观看 🚀</span>
+  </a>
+
+</main>
+
+<footer>🛡️ 安全无广告 · 适合 6-9 岁小朋友 · 拖动转视角，动手学科学</footer>
+
+<script>
+/* 随机生成星星 */
+(function(){
+  var box=document.getElementById('stars'),html='';
+  for(var i=0;i<90;i++){
+    var s=Math.random()*2+1;
+    html+='<i style="left:'+(Math.random()*100)+'%;top:'+(Math.random()*100)+'%;width:'+s+'px;height:'+s+'px;animation-delay:'+(Math.random()*3)+'s"></i>';
+  }
+  box.innerHTML=html;
+})();
+</script>
+
+</body>
+</html>
