@@ -117,7 +117,7 @@ body{
 
 <div id="phase-counter">🌕 <span id="phase-name">满月</span><span class="py" id="phase-py">mǎn yuè</span></div>
 <div id="scene-indicator">月亮绕着地球转，看它慢慢变圆又变缺～</div>
-<div id="real-badge" style="position:fixed;top:124px;right:18px;z-index:10;background:rgba(46,204,113,.18);backdrop-filter:blur(8px);border:1px solid rgba(46,204,113,.4);border-radius:14px;padding:6px 14px;color:#2ecc71;font-size:13px;pointer-events:none;display:none;max-width:220px;line-height:1.6">🔬 真实周期 · 月相一轮≈29.5天<br>月球公转一圈，地球自转约30次<br>1分钟看完一个月</div>
+<div id="real-badge" style="position:fixed;top:124px;right:18px;z-index:10;background:rgba(46,204,113,.18);backdrop-filter:blur(8px);border:1px solid rgba(46,204,113,.4);border-radius:14px;padding:6px 14px;color:#2ecc71;font-size:13px;pointer-events:none;display:none;max-width:220px;line-height:1.6">🔬 真实周期 · 月相一轮≈29.5天<br>月球公转一圈，地球自转约30次<br>2分钟看完一个月</div>
 
 <!-- 从地球看到的月亮 -->
 <div id="moon-view-box">
@@ -260,7 +260,7 @@ var earthObj=KP.createEarth(THREE,{radius:EARTH_R,atmosphere:true,markers:{
 var earth=earthObj.earth;
 var observer=earthObj.dots[0].mesh;            /* 观察者红点：随地球自转一起动 */
 scene.add(earthObj.group);
-var earthSpin=0.055;               // 地球自转速度：约每个月相周期自转十余圈，示意"一个月里有很多天"
+var earthSpin=0.0175;              // 地球自转速度：约6秒一圈（配角，不抢月相的戏）
 
 /* ===== 月球（绕地球公转）===== */
 var MOON_R=0.62, ORBIT_R=7;
@@ -297,8 +297,8 @@ for(var bi=0;bi<5;bi++){
 var helpers=[orbitGroup,sightLine,beamGroup];
 
 /* ===== 运行状态 ===== */
-var moonAng=Math.PI, playing=true, speed=1, baseSpd=0.0055;  // 初始在 -X（满月）
-var realMode=false, realMoonBase=baseSpd*0.4, realEarthSpin=realMoonBase*29.53;  /* 真实周期：朔望月≈29.5天，地球自转约30次/月 */
+var moonAng=Math.PI, playing=true, speed=1, baseSpd=0.00175;  // 月球公转约60秒一圈（月相一轮），初始在 -X（满月）
+var realMode=false, realMoonBase=baseSpd*0.5, realEarthSpin=realMoonBase*29.53;  /* 真实周期：朔望月≈29.5天，月球约2分钟一圈 */
 
 /* ===== 相机控制 ===== */
 var camH=0.6,camV=0.85,camD=26;          // 默认略俯视，方便看清整圈轨道与月相

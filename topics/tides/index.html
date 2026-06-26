@@ -262,8 +262,8 @@ var helpers=[orbitLine,pullLine];
 
 /* ===== 运行状态 ===== */
 var moonAng=0, earthRot=0, playing=true, speed=1;
-var moonSpd=0.003, earthSpin=0.03;       // 地球自转明显快于月球公转，海边一天经历多次涨落
-var realMode=false, realMoonBase=moonSpd*0.5, realEarthSpin=realMoonBase*27.32;  /* 真实节奏：恒星月≈27.3天，太阴日24h50m */
+var moonSpd=0.00116, earthSpin=0.01047;  // 地球自转约10秒一圈（一天），月球公转约90秒一圈（慢背景）
+var realMode=false, realMoonBase=moonSpd*0.5, realEarthSpin=realMoonBase*27.32;  /* 真实节奏：恒星月≈27.3天，月球约3分钟一圈 */
 
 /* ===== 相机控制 ===== */
 var camH=0.6,camV=0.8,camD=24;
